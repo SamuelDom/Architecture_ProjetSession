@@ -25,8 +25,9 @@ class HeroDomainTest {
     @Test
     void rejectsDuplicateHeroNames() {
         HeroName name = new HeroName("Thorin");
-        factory.create(name, Species.DWARF, HeroClass.WARRIOR,
+        Hero firstHero = factory.create(name, Species.DWARF, HeroClass.WARRIOR,
                 new Characteristics(14, 12, 16, 8, 10, 13));
+        repository.save(firstHero);
 
         assertThrows(IllegalArgumentException.class, () -> factory.create(
                 name, Species.HUMAN, HeroClass.MAGE,
