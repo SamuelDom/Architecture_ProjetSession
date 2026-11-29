@@ -15,6 +15,12 @@
 
     <dependencies>
         <dependency>
+            <groupId>com.password4j</groupId>
+            <artifactId>password4j</artifactId>
+            <version>1.8.4</version>
+        </dependency>
+
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>5.10.2</version>
@@ -32,8 +38,12 @@
                 <configuration>
                     <includes>
                         <include>Main.java</include>
-                        <include>config/**/*.java</include>
-                        <include>heros/**/*.java</include>
+                        <!-- Ancien ApplicationContext exclu -->
+                        <include>heros/application/**/*.java</include>
+                        <include>heros/domain/**/*.java</include>
+                        <include>heros/infrastructure/InMemoryHeroRepository.java</include>
+                        <include>src/main/java/hero/**/*.java</include>
+                        <include>src/main/java/config/**/*.java</include>
                         <include>src/main/java/rpg/**/*.java</include>
                     </includes>
                     <testIncludes>
