@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import rpg.lobby.application.GetLobbyDetailsUseCase;
 import rpg.lobby.application.LeaveLobbyUseCase;
+import rpg.lobby.application.SelectHeroUseCase;
 import rpg.lobby.domain.LobbyException;
 import rpg.lobby.application.ListAvailableLobbiesUseCase;
 
@@ -17,19 +18,26 @@ public final class LobbyHttpHandler implements HttpHandler {
     private final ListAvailableLobbiesUseCase listAvailableLobbies;
     private final GetLobbyDetailsUseCase getLobbyDetails;
     private final LeaveLobbyUseCase leaveLobby;
+    private final SelectHeroUseCase selectHero;
 
     public LobbyHttpHandler(
             ListAvailableLobbiesUseCase listAvailableLobbies,
             GetLobbyDetailsUseCase getLobbyDetails,
-            LeaveLobbyUseCase leaveLobby) {
+            LeaveLobbyUseCase leaveLobby, SelectHeroUseCase selectHero) {
         this.listAvailableLobbies = listAvailableLobbies;
         this.getLobbyDetails = getLobbyDetails;
         this.leaveLobby = leaveLobby;
+        this.selectHero = selectHero;
     }
 
     @Override
     public void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
+            if ("PUT".equals(exchange.getRequestMethod())) {
+                handleSelectHero(exchange);
+                return;
+            }
+
             if ("DELETE".equals(exchange.getRequestMethod())) {
                 handleLeave(exchange);
                 return;
@@ -72,6 +80,62 @@ public final class LobbyHttpHandler implements HttpHandler {
         }
     }
 
+
+
+    private void handleSelectHero(HttpExchange exchange) throws IOException {
+        String[] parts = exchange.getRequestURI().getPath().split("/", -1);
+
+        if (parts.length != 6
+                || !"lobbies".equals(parts[1])
+                || !"players".equals(parts[3])
+                || !"hero".equals(parts[5])
+                || parts[2].isBlank()
+                || parts[4].isBlank()) {
+            sendError(exchange, 404, "Route introuvable.");
+            return;
+        }
+
+        if (exchange.getPrincipal() == null) {
+            sendError(exchange, 401, "Authentification requise.");
+            return;
+        }
+
+        String requesterId = exchange.getPrincipal().getUsername();
+        String playerId = parts[4];
+
+        if (!requesterId.equals(playerId)) {
+            sendError(exchange, 403, "FORBIDDEN");
+            return;
+        }
+
+        String body = new String(
+                exchange.getRequestBody().readAllBytes(),
+                StandardCharsets.UTF_8);
+
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("\"heroId\"\\s*:\\s*\"([^\"]+)\"")
+                .matcher(body);
+
+        if (!matcher.find()) {
+            sendError(exchange, 400, "HERO_ID_REQUIRED");
+            return;
+        }
+
+        String heroId = matcher.group(1);
+
+        try {
+            selectHero.execute(parts[2], requesterId, playerId, heroId);
+            exchange.sendResponseHeaders(204, -1);
+        } catch (LobbyException.Forbidden exception) {
+            sendError(exchange, 403, "FORBIDDEN");
+        } catch (LobbyException.PlayerNotInLobby exception) {
+            sendError(exchange, 404, "PLAYER_NOT_IN_LOBBY");
+        } catch (LobbyException.GameAlreadyStarted exception) {
+            sendError(exchange, 409, "GAME_ALREADY_STARTED");
+        } catch (IllegalArgumentException exception) {
+            sendError(exchange, 404, "LOBBY_OR_HERO_NOT_FOUND_OR_INVALID");
+        }
+    }
 
     private void handleLeave(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();

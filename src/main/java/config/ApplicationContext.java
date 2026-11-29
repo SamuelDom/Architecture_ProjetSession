@@ -10,6 +10,7 @@ import hero.infrastructure.InMemoryHeroRepository;
 import java.io.IOException;
 import rpg.lobby.application.GetLobbyDetailsUseCase;
 import rpg.lobby.application.LeaveLobbyUseCase;
+import rpg.lobby.application.SelectHeroUseCase;
 import rpg.lobby.application.ListAvailableLobbiesUseCase;
 import rpg.lobby.domain.LobbyRepository;
 import rpg.lobby.infrastructure.InMemoryLobbyRepository;
@@ -61,6 +62,9 @@ public class ApplicationContext {
     private final LeaveLobbyUseCase leaveLobby =
             new LeaveLobbyUseCase(lobbyRepository);
 
+    private final SelectHeroUseCase selectHero =
+            new SelectHeroUseCase(lobbyRepository, heroRepository);
+
     public CreateHeroUseCase createHeroUseCase() {
         return createHeroUseCase;
     }
@@ -78,6 +82,7 @@ public class ApplicationContext {
                 sessions,
                 listAvailableLobbies,
                 getLobbyDetails,
-                leaveLobby);
+                leaveLobby,
+                selectHero);
     }
 }

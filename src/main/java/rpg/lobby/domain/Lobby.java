@@ -74,6 +74,34 @@ public final class Lobby {
         return state == State.OPEN && playerCount() < MAX_PLAYERS;
     }
 
+    /** L5 — Sélectionner un héros. Retourne un nouveau Lobby. */
+    public Lobby selectHero(String playerId, SelectedHero hero) {
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(hero, "hero");
+
+        if (state != State.OPEN) {
+            throw new LobbyException.GameAlreadyStarted();
+        }
+
+        boolean memberExists = members.stream()
+                .anyMatch(member -> member.playerId().equals(playerId));
+
+        if (!memberExists) {
+            throw new LobbyException.PlayerNotInLobby(playerId);
+        }
+
+        List<Member> updatedMembers = members.stream()
+                .map(member -> member.playerId().equals(playerId)
+                        ? new Member(
+                                member.playerId(),
+                                member.pseudonym(),
+                                Optional.of(hero))
+                        : member)
+                .toList();
+
+        return new Lobby(id, hostId, state, updatedMembers);
+    }
+
     /** L4 — Quitter un lobby. Retourne un nouveau Lobby. */
     public Lobby leave(String requesterId, String playerId) {
 

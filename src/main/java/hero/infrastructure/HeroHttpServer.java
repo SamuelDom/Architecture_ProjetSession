@@ -2,6 +2,7 @@ package hero.infrastructure;
 
 import rpg.lobby.application.GetLobbyDetailsUseCase;
 import rpg.lobby.application.LeaveLobbyUseCase;
+import rpg.lobby.application.SelectHeroUseCase;
 import rpg.lobby.application.ListAvailableLobbiesUseCase;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -40,7 +41,7 @@ public final class HeroHttpServer {
         PlayerSessions sessions,
         ListAvailableLobbiesUseCase listAvailableLobbies,
         GetLobbyDetailsUseCase getLobbyDetails,
-        LeaveLobbyUseCase leaveLobby) throws IOException {
+        LeaveLobbyUseCase leaveLobby, SelectHeroUseCase selectHero) throws IOException {
 
     this.server = HttpServer.create(new InetSocketAddress(port), 0);
     this.createHeroUseCase = createHeroUseCase;
@@ -59,7 +60,7 @@ public final class HeroHttpServer {
 
     var lobbies = server.createContext(
             "/lobbies",
-            new LobbyHttpHandler(listAvailableLobbies, getLobbyDetails, leaveLobby));
+            new LobbyHttpHandler(listAvailableLobbies, getLobbyDetails, leaveLobby, selectHero));
     lobbies.setAuthenticator(new PlayerAuthentication(sessions));
 }
 

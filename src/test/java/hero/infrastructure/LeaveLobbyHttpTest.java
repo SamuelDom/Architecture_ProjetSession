@@ -37,7 +37,10 @@ class LeaveLobbyHttpTest {
         var handler = new LobbyHttpHandler(
                 new ListAvailableLobbiesUseCase(repository),
                 new GetLobbyDetailsUseCase(repository),
-                new LeaveLobbyUseCase(repository)
+                new LeaveLobbyUseCase(repository),
+                new rpg.lobby.application.SelectHeroUseCase(
+                        repository,
+                        new hero.infrastructure.InMemoryHeroRepository())
         );
 
         HttpServer server = HttpServer.create(
