@@ -10,6 +10,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import rpg.hero.application.ChangeHeroEquipmentUseCase;
+import rpg.hero.application.ChangeHeroEquipmentUseCase.Action;
 import rpg.hero.application.CreateHeroCommand;
 import rpg.hero.application.CreateHeroUseCase;
 import rpg.hero.application.GetHeroUseCase;
@@ -17,6 +20,10 @@ import rpg.hero.application.HeroOutput;
 import rpg.hero.domain.HeroClass;
 import rpg.hero.domain.Species;
 import rpg.hero.domain.exception.HeroNameAlreadyTakenException;
+import rpg.item.Armor;
+import rpg.item.EquipmentCatalog;
+import rpg.item.Potion;
+import rpg.item.Weapon;
 import rpg.lobby.application.CreateLobbyUseCase;
 import rpg.lobby.application.GetLobbyDetailsUseCase;
 import rpg.lobby.application.LeaveLobbyUseCase;
@@ -32,11 +39,13 @@ public final class HeroHttpServer {
     private final HttpServer server;
     private final CreateHeroUseCase createHeroUseCase;
     private final GetHeroUseCase getHeroUseCase;
+    private final ChangeHeroEquipmentUseCase changeHeroEquipment;
 
     public HeroHttpServer(
             int port,
             CreateHeroUseCase createHeroUseCase,
             GetHeroUseCase getHeroUseCase,
+            ChangeHeroEquipmentUseCase changeHeroEquipment,
             RegisterPlayerUseCase registerPlayer,
             PlayerSessions sessions,
             CreateLobbyUseCase createLobby,
@@ -48,11 +57,13 @@ public final class HeroHttpServer {
         this.server = HttpServer.create(new InetSocketAddress(port), 0);
         this.createHeroUseCase = createHeroUseCase;
         this.getHeroUseCase = getHeroUseCase;
+        this.changeHeroEquipment = changeHeroEquipment;
 
         var authenticator = new PlayerAuthentication(sessions);
 
         var heroes = server.createContext("/heroes", this::handleRequest);
         heroes.setAuthenticator(authenticator);
+        server.createContext("/equipment", HeroHttpServer::handleCatalog);
 
         server.createContext(
                 "/players",
@@ -171,6 +182,12 @@ public final class HeroHttpServer {
             String method = exchange.getRequestMethod();
 
             try {
+                String[] segments = path.split("/", -1);
+                if (segments.length == 4 && "heroes".equals(segments[1]) && !segments[2].isEmpty()) {
+                    if (handleEquipmentChange(exchange, method, segments[2], segments[3])) {
+                        return;
+                    }
+                }
                 if ("POST".equals(method) && "/heroes".equals(path)) {
                     createHero(exchange);
                     return;
@@ -185,6 +202,14 @@ public final class HeroHttpServer {
                 }
                 exchange.getResponseHeaders().set("Allow", "GET, POST");
                 sendError(exchange, 405, "Méthode non autorisée.");
+            } catch (ChangeHeroEquipmentUseCase.Rejected rejected) {
+                int status = switch (rejected.error()) {
+                    case FORBIDDEN -> 403;
+                    case HERO_NOT_FOUND, EQUIPMENT_NOT_FOUND -> 404;
+                    case INVENTORY_FULL, ITEM_NOT_IN_INVENTORY, HERO_DEFEATED -> 409;
+                    case EQUIPMENT_NOT_ALLOWED -> 422;
+                };
+                sendError(exchange, status, rejected.error().name());
             } catch (HeroNameAlreadyTakenException exception) {
                 sendError(exchange, 409, exception.getMessage());
             } catch (IllegalArgumentException exception) {
@@ -207,7 +232,7 @@ public final class HeroHttpServer {
                 integerField(body, "wisdom"),
                 integerField(body, "charisma"));
 
-        HeroOutput hero = createHeroUseCase.execute(command);
+        HeroOutput hero = createHeroUseCase.execute(command, exchange.getPrincipal().getUsername());
         exchange.getResponseHeaders().set("Location", "/heroes/" + hero.id());
         sendJson(exchange, 201, serialize(hero));
     }
@@ -217,7 +242,7 @@ public final class HeroHttpServer {
             sendError(exchange, 400, "Identifiant de héros invalide.");
             return;
         }
-        Optional<HeroOutput> hero = getHeroUseCase.execute(id);
+        Optional<HeroOutput> hero = getHeroUseCase.execute(id, exchange.getPrincipal().getUsername());
         if (hero.isEmpty()) {
             sendError(exchange, 404, "Héros introuvable.");
             return;
@@ -231,6 +256,97 @@ public final class HeroHttpServer {
             throw new IllegalArgumentException("Le champ '" + name + "' doit être une chaîne.");
         }
         return text;
+    }
+
+    private boolean handleEquipmentChange(HttpExchange exchange, String method, String heroId, String slot)
+            throws IOException {
+        Action action;
+        switch (slot) {
+            case "inventory" -> action = "POST".equals(method) ? Action.ADD_ITEM : null;
+            case "weapon" -> action = switch (method) {
+                case "PUT" -> Action.EQUIP_WEAPON;
+                case "DELETE" -> Action.REMOVE_WEAPON;
+                default -> null;
+            };
+            case "armor" -> action = switch (method) {
+                case "PUT" -> Action.EQUIP_ARMOR;
+                case "DELETE" -> Action.REMOVE_ARMOR;
+                default -> null;
+            };
+            default -> {
+                return false;
+            }
+        }
+        if (action == null) {
+            exchange.getResponseHeaders().set("Allow", "inventory".equals(slot) ? "POST" : "PUT, DELETE");
+            sendError(exchange, 405, "METHOD_NOT_ALLOWED");
+            return true;
+        }
+
+        String equipmentId = null;
+        if (!"DELETE".equals(method)) {
+            try {
+                var body = JsonObject.parse(new String(exchange.getRequestBody().readAllBytes(),
+                        StandardCharsets.UTF_8));
+                equipmentId = stringField(body, "equipmentId");
+                if (equipmentId.isBlank()) {
+                    throw new IllegalArgumentException("equipmentId");
+                }
+            } catch (IllegalArgumentException invalidBody) {
+                sendError(exchange, 400, "INVALID_REQUEST");
+                return true;
+            }
+        }
+        HeroOutput hero = changeHeroEquipment.execute(
+                exchange.getPrincipal().getUsername(), heroId, action, equipmentId);
+        sendJson(exchange, action == Action.ADD_ITEM ? 201 : 200, serialize(hero));
+        return true;
+    }
+
+    private static void handleCatalog(HttpExchange exchange) throws IOException {
+        try (exchange) {
+            String path = exchange.getRequestURI().getPath();
+            String[] segments = path.split("/", -1);
+            boolean list = "/equipment".equals(path);
+            if (!list && (segments.length != 3 || !"equipment".equals(segments[1]) || segments[2].isEmpty())) {
+                sendError(exchange, 404, "ROUTE_NOT_FOUND");
+                return;
+            }
+            if (!"GET".equals(exchange.getRequestMethod())) {
+                exchange.getResponseHeaders().set("Allow", "GET");
+                sendError(exchange, 405, "METHOD_NOT_ALLOWED");
+                return;
+            }
+            if (list) {
+                String body = EquipmentCatalog.entries().stream().map(HeroHttpServer::serializeEquipment)
+                        .collect(Collectors.joining(",", "[", "]"));
+                sendJson(exchange, 200, body);
+                return;
+            }
+            var entry = EquipmentCatalog.find(segments[2]);
+            if (entry.isEmpty()) {
+                sendError(exchange, 404, "EQUIPMENT_NOT_FOUND");
+                return;
+            }
+            sendJson(exchange, 200, serializeEquipment(entry.get()));
+        }
+    }
+
+    private static String serializeEquipment(EquipmentCatalog.Entry entry) {
+        String fields;
+        if (entry.item() instanceof Weapon weapon) {
+            fields = "\"type\":\"WEAPON\",\"damageDie\":" + quote("1d" + weapon.getDamageDice())
+                    + ",\"ability\":" + quote(weapon.getAbility());
+        } else if (entry.item() instanceof Armor armor) {
+            fields = "\"type\":\"ARMOR\",\"category\":" + quote(armor.getCategory().name())
+                    + ",\"baseArmorClass\":" + armor.getBaseArmorClass()
+                    + ",\"ability\":" + (armor.usesDexterityModifier() ? quote("DEX") : "null");
+        } else {
+            Potion potion = (Potion) entry.item();
+            fields = "\"type\":\"POTION\",\"healing\":"
+                    + quote("2d" + potion.getHealingDice() + " + " + potion.getHealingBonus());
+        }
+        return "{\"id\":" + quote(entry.id()) + ",\"name\":" + quote(entry.item().getName()) + "," + fields + "}";
     }
 
     private static int integerField(Map<String, Object> body, String name) {
@@ -252,8 +368,17 @@ public final class HeroHttpServer {
                 + "\"currentHitPoints\":" + hero.currentHitPoints() + ","
                 + "\"maxHitPoints\":" + hero.maxHitPoints() + ","
                 + "\"currentMagicPoints\":" + hero.currentMagicPoints() + ","
-                + "\"maxMagicPoints\":" + hero.maxMagicPoints()
+                + "\"maxMagicPoints\":" + hero.maxMagicPoints() + ","
+                + "\"armorClass\":" + hero.armorClass() + ","
+                + "\"weaponId\":" + nullableQuote(hero.weaponId()) + ","
+                + "\"armorId\":" + nullableQuote(hero.armorId()) + ","
+                + "\"inventory\":" + hero.inventory().stream().map(HeroHttpServer::quote)
+                        .collect(Collectors.joining(",", "[", "]"))
                 + "}";
+    }
+
+    private static String nullableQuote(String value) {
+        return value == null ? "null" : quote(value);
     }
 
     private static String quote(String value) {
