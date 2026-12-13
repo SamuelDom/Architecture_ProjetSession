@@ -7,5 +7,7 @@ public interface PlayerRepository {
 
     Optional<PlayerAccount> findByEmail(String email);
 
+    Optional<PlayerAccount> findById(String id);
+
     RegistrationResult register(PlayerAccount account);
 }

@@ -1,19 +1,31 @@
 package rpg.hero.domain;
 
 import java.util.regex.Pattern;
+import rpg.hero.domain.exception.InvalidHeroNameException;
 
 public final class HeroName {
+    private static final int MIN_LENGTH = 2;
+    private static final int MAX_LENGTH = 30;
     private static final Pattern VALID_CHARACTERS =
             Pattern.compile("^[A-Za-zÀ-ÖØ-öø-ÿ ]+$");
 
     private final String value;
 
     public HeroName(String value) {
-        if (value == null || value.length() < 2 || value.length() > 30
-                || value.startsWith(" ") || value.endsWith(" ")
-                || !VALID_CHARACTERS.matcher(value).matches()) {
-            throw new IllegalArgumentException(
-                    "Le nom doit contenir entre 2 et 30 lettres, sans espace au début ni à la fin.");
+        if (value == null) {
+            throw new InvalidHeroNameException("Le nom du héros est requis.");
+        }
+        if (value.length() < MIN_LENGTH || value.length() > MAX_LENGTH) {
+            throw new InvalidHeroNameException(
+                    "Le nom doit contenir entre " + MIN_LENGTH + " et " + MAX_LENGTH + " caractères.");
+        }
+        if (value.startsWith(" ") || value.endsWith(" ")) {
+            throw new InvalidHeroNameException(
+                    "Le nom ne peut pas commencer ou se terminer par un espace.");
+        }
+        if (!VALID_CHARACTERS.matcher(value).matches()) {
+            throw new InvalidHeroNameException(
+                    "Le nom ne peut contenir que des lettres et des espaces.");
         }
         this.value = value;
     }

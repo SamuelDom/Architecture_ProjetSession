@@ -11,11 +11,17 @@ import rpg.player.domain.PlayerRepository;
 
 public final class InMemoryPlayerRepository implements PlayerRepository {
     private final Map<String, PlayerAccount> accountsByEmail = new HashMap<>();
+    private final Map<String, PlayerAccount> accountsById = new HashMap<>();
     private final Set<String> pseudonyms = new HashSet<>();
 
     @Override
     public synchronized Optional<PlayerAccount> findByEmail(String email) {
         return Optional.ofNullable(accountsByEmail.get(email.toLowerCase(Locale.ROOT)));
+    }
+
+    @Override
+    public synchronized Optional<PlayerAccount> findById(String id) {
+        return Optional.ofNullable(accountsById.get(id));
     }
 
     @Override
@@ -29,6 +35,7 @@ public final class InMemoryPlayerRepository implements PlayerRepository {
             return RegistrationResult.EMAIL_TAKEN;
         }
         accountsByEmail.put(email, account);
+        accountsById.put(account.id(), account);
         pseudonyms.add(pseudonym);
         return RegistrationResult.CREATED;
     }
