@@ -2,6 +2,7 @@ package config;
 
 import hero.infrastructure.HeroHttpServer;
 import java.io.IOException;
+import rpg.hero.application.ChangeHeroEquipmentUseCase;
 import rpg.game.domain.GameRepository;
 import rpg.game.infrastructure.InMemoryGameRepository;
 import rpg.hero.application.CreateHeroUseCase;
@@ -93,6 +94,7 @@ public class ApplicationContext {
                 port,
                 createHeroUseCase,
                 getHeroUseCase,
+                new ChangeHeroEquipmentUseCase(heroRepository, heroOutputMapper),
                 registerPlayer,
                 sessions,
                 createLobby,
