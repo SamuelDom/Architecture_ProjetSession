@@ -18,6 +18,7 @@ import rpg.lobby.application.SelectHeroUseCase;
 import rpg.lobby.application.StartGameUseCase;
 import rpg.lobby.domain.LobbyRepository;
 import rpg.lobby.infrastructure.InMemoryLobbyRepository;
+import rpg.player.application.GetPlayerProfileUseCase;
 import rpg.player.application.PlayerSessions;
 import rpg.player.application.RegisterPlayerUseCase;
 import rpg.player.infrastructure.Argon2PasswordHasher;
@@ -38,6 +39,7 @@ public class ApplicationContext {
     private final Argon2PasswordHasher passwords = new Argon2PasswordHasher();
     private final RegisterPlayerUseCase registerPlayer =
             new RegisterPlayerUseCase(players, passwords);
+    private final GetPlayerProfileUseCase getPlayerProfile = new GetPlayerProfileUseCase(players);
     private final PlayerSessions sessions = new PlayerSessions(players, passwords);
 
     private final LobbyRepository lobbyRepository = new InMemoryLobbyRepository();
@@ -95,6 +97,7 @@ public class ApplicationContext {
                 getHeroUseCase,
                 registerPlayer,
                 sessions,
+                getPlayerProfile,
                 createLobby,
                 listAvailableLobbies,
                 getLobbyDetails,
