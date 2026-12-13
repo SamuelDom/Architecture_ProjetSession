@@ -30,6 +30,14 @@ public abstract class LobbyException extends RuntimeException {
         }
     }
 
+    public static final class NotEnoughPlayers extends LobbyException {
+
+        public NotEnoughPlayers() {
+            super("Il faut au moins 2 joueurs pour lancer une partie.");
+        }
+
+    }
+
     public static final class PlayersNotReady extends LobbyException {
         public PlayersNotReady() {
             super("Chaque joueur doit sélectionner un héros.");

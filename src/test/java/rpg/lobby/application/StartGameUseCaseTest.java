@@ -80,11 +80,13 @@ class StartGameUseCaseTest {
     }
 
     @Test
-    void supportsSinglePlayerAndRejectsMoreThanFourMembers() {
+    void rejectsSinglePlayerAndSupportsFourMembers() {
         Hero hero = createHero("Aria");
         Lobby lobby = readyLobby(hero);
         lobbies.save(lobby);
-        assertEquals(List.of(hero), useCase("g-5").execute("l-1", "p-1").party());
+        assertThrows(LobbyException.NotEnoughPlayers.class,
+                () -> useCase("g-5").execute("l-1", "p-1"));
+        assertFalse(lobbies.findById("l-1").orElseThrow().isStarted());
 
         List<Hero> fourHeroes = List.of(
                 createHero("Borin"), createHero("Celia"),

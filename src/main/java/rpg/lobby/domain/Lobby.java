@@ -169,8 +169,11 @@ public final class Lobby {
         if (!hostId.equals(requesterId)) {
             throw new LobbyException.NotHost();
         }
-        if (members.isEmpty()
-                || members.size() > MAX_PLAYERS
+        if (members.size() < 2) {
+            throw new LobbyException.NotEnoughPlayers();
+        }
+
+        if (members.size() > MAX_PLAYERS
                 || members.stream().anyMatch(member -> member.selectedHero().isEmpty())) {
             throw new LobbyException.PlayersNotReady();
         }

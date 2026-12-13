@@ -151,6 +151,8 @@ public final class LobbyHttpHandler implements HttpHandler {
             sendError(exchange, 403, "NOT_HOST");
         } catch (StartGameUseCase.LobbyNotFoundException exception) {
             sendError(exchange, 404, "LOBBY_NOT_FOUND");
+        } catch (LobbyException.NotEnoughPlayers exception) {
+            sendError(exchange, 409, "NOT_ENOUGH_PLAYERS");
         } catch (LobbyException.PlayersNotReady exception) {
             sendError(exchange, 409, "PLAYERS_NOT_READY");
         } catch (LobbyException.GameAlreadyStarted exception) {
