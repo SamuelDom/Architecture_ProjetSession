@@ -37,7 +37,7 @@ class HeroHttpServerIntegrationTest {
     }
 
     @Test
-    void fullAuthenticatedFlowCreatesHeroLobbySelectsHeroAndStartsGame() throws Exception {
+    void fullAuthenticatedFlowRejectsStartingGameWithOnePlayer() throws Exception {
         HttpResponse<String> regResponse = postJson(
                 "/players",
                 null,
@@ -76,7 +76,7 @@ class HeroHttpServerIntegrationTest {
 
         HttpResponse<String> startNotReady = postJson("/lobbies/" + lobbyId + "/game", token, "");
         assertEquals(409, startNotReady.statusCode());
-        assertTrue(startNotReady.body().contains("PLAYERS_NOT_READY"));
+        assertTrue(startNotReady.body().contains("NOT_ENOUGH_PLAYERS"));
 
         HttpResponse<String> selectHeroResponse = putJson(
                 "/lobbies/" + lobbyId + "/players/" + playerId + "/hero",
@@ -85,12 +85,12 @@ class HeroHttpServerIntegrationTest {
         assertEquals(204, selectHeroResponse.statusCode());
 
         HttpResponse<String> startGameResponse = postJson("/lobbies/" + lobbyId + "/game", token, "");
-        assertEquals(201, startGameResponse.statusCode());
-        assertTrue(startGameResponse.headers().firstValue("Location").orElse("").startsWith("/games/"));
+        assertEquals(409, startGameResponse.statusCode());
+        assertTrue(startGameResponse.body().contains("NOT_ENOUGH_PLAYERS"));
 
         HttpResponse<String> startAgainResponse = postJson("/lobbies/" + lobbyId + "/game", token, "");
         assertEquals(409, startAgainResponse.statusCode());
-        assertTrue(startAgainResponse.body().contains("GAME_ALREADY_STARTED"));
+        assertTrue(startAgainResponse.body().contains("NOT_ENOUGH_PLAYERS"));
     }
 
     private HttpResponse<String> get(String path, String token) throws Exception {
