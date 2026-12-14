@@ -25,6 +25,7 @@ import rpg.lobby.application.LeaveLobbyUseCase;
 import rpg.lobby.application.ListAvailableLobbiesUseCase;
 import rpg.lobby.application.SelectHeroUseCase;
 import rpg.lobby.application.StartGameUseCase;
+import rpg.player.application.GetPlayerProfileUseCase;
 import rpg.player.application.PlayerSessions;
 import rpg.player.application.RegisterPlayerUseCase;
 import rpg.player.infrastructure.PlayerAuthentication;
@@ -42,6 +43,7 @@ public final class HeroHttpServer {
             GetHeroUseCase getHeroUseCase,
             RegisterPlayerUseCase registerPlayer,
             PlayerSessions sessions,
+            GetPlayerProfileUseCase getPlayerProfile,
             CreateLobbyUseCase createLobby,
             ListAvailableLobbiesUseCase listAvailableLobbies,
             GetLobbyDetailsUseCase getLobbyDetails,
@@ -63,6 +65,11 @@ public final class HeroHttpServer {
         server.createContext(
                 "/players",
                 exchange -> handleRegistration(exchange, registerPlayer));
+
+        var profiles = server.createContext(
+                "/players/",
+                exchange -> handleProfile(exchange, getPlayerProfile));
+        profiles.setAuthenticator(authenticator);
 
         server.createContext(
                 "/sessions",
@@ -103,6 +110,37 @@ public final class HeroHttpServer {
         HeroHttpServer server = context.createHeroHttpServer(port);
         server.start();
         System.out.println("API RPG disponible sur http://localhost:" + port);
+    }
+
+    private static void handleProfile(HttpExchange exchange, GetPlayerProfileUseCase profiles)
+            throws IOException {
+        try (exchange) {
+            String playerId = exchange.getRequestURI().getPath().substring("/players/".length());
+            if (playerId.isBlank() || playerId.contains("/")) {
+                sendError(exchange, 404, "Route introuvable.");
+                return;
+            }
+            if (!"GET".equals(exchange.getRequestMethod())) {
+                exchange.getResponseHeaders().set("Allow", "GET");
+                sendError(exchange, 405, "Méthode non autorisée.");
+                return;
+            }
+            if (!playerId.equals(exchange.getPrincipal().getUsername())) {
+                sendError(exchange, 403, "FORBIDDEN");
+                return;
+            }
+
+            var profile = profiles.execute(playerId);
+            if (profile.isEmpty()) {
+                sendError(exchange, 404, "PLAYER_NOT_FOUND");
+                return;
+            }
+
+            var player = profile.get();
+            sendJson(exchange, 200, "{\"id\":" + quote(player.id())
+                    + ",\"pseudonym\":" + quote(player.pseudonym())
+                    + ",\"email\":" + quote(player.email()) + "}");
+        }
     }
 
     private static void handleRegistration(HttpExchange exchange, RegisterPlayerUseCase registerPlayer)

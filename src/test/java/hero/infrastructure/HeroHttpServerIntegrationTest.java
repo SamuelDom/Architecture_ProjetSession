@@ -93,6 +93,29 @@ class HeroHttpServerIntegrationTest {
         assertTrue(startAgainResponse.body().contains("NOT_ENOUGH_PLAYERS"));
     }
 
+    @Test
+    void profileRequiresAuthenticationAndBelongsToTheCurrentPlayer() throws Exception {
+        var registration = postJson("/players", null,
+                "{\"pseudonym\":\"Aria\",\"email\":\"aria@example.com\",\"password\":\"secret123\"}");
+        assertEquals(201, registration.statusCode());
+        String playerId = extractJsonField(registration.body(), "id");
+        String path = "/players/" + playerId;
+        assertEquals(401, get(path, null).statusCode());
+
+        var login = postJson("/sessions", null,
+                "{\"email\":\"aria@example.com\",\"password\":\"secret123\"}");
+        String token = extractJsonField(login.body(), "token");
+        var profile = get(path, token);
+        assertEquals(200, profile.statusCode());
+        assertEquals(registration.body(), profile.body());
+
+        var otherPlayer = postJson("/players", null,
+                "{\"pseudonym\":\"Borin\",\"email\":\"borin@example.com\",\"password\":\"secret456\"}");
+        assertEquals(201, otherPlayer.statusCode());
+        String otherId = extractJsonField(otherPlayer.body(), "id");
+        assertEquals(403, get("/players/" + otherId, token).statusCode());
+    }
+
     private HttpResponse<String> get(String path, String token) throws Exception {
         var builder = HttpRequest.newBuilder().uri(URI.create(baseUrl + path)).GET();
         if (token != null) {
