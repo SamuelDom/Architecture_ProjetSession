@@ -2,8 +2,11 @@ package config;
 
 import hero.infrastructure.HeroHttpServer;
 import java.io.IOException;
+import rpg.combat.RandomDiceRoller;
+import rpg.game.application.GetGameDetailsUseCase;
 import rpg.game.domain.GameRepository;
 import rpg.game.infrastructure.InMemoryGameRepository;
+import rpg.hero.application.AttackHeroUseCase;
 import rpg.hero.application.CreateHeroUseCase;
 import rpg.hero.application.GetHeroUseCase;
 import rpg.hero.application.HeroOutputMapper;
@@ -42,6 +45,14 @@ public class ApplicationContext {
 
     private final LobbyRepository lobbyRepository = new InMemoryLobbyRepository();
     private final GameRepository gameRepository = new InMemoryGameRepository();
+    private final AttackHeroUseCase attackHero =
+            new AttackHeroUseCase(
+                    heroRepository,
+                    gameRepository,
+                    new RandomDiceRoller());
+
+    private final GetGameDetailsUseCase getGameDetails =
+            new GetGameDetailsUseCase(gameRepository);
 
     private final CreateLobbyUseCase createLobby =
             new CreateLobbyUseCase(lobbyRepository, players);
@@ -88,6 +99,18 @@ public class ApplicationContext {
         return startGame;
     }
 
+    public HeroRepository heroRepository() {
+        return heroRepository;
+    }
+
+    public GameRepository gameRepository() {
+        return gameRepository;
+    }
+
+    public AttackHeroUseCase attackHeroUseCase() {
+        return attackHero;
+    }
+
     public HeroHttpServer createHeroHttpServer(int port) throws IOException {
         return new HeroHttpServer(
                 port,
@@ -100,6 +123,8 @@ public class ApplicationContext {
                 getLobbyDetails,
                 leaveLobby,
                 selectHero,
-                startGame);
+                startGame,
+                getGameDetails,
+                attackHero);
     }
 }
