@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import rpg.game.application.GetGameDetailsUseCase;
+import rpg.hero.application.AttackHeroUseCase;
 import rpg.hero.application.CreateHeroCommand;
 import rpg.hero.application.CreateHeroUseCase;
 import rpg.hero.application.GetHeroUseCase;
@@ -31,6 +32,7 @@ import rpg.player.infrastructure.PlayerAuthentication;
 public final class HeroHttpServer {
 
     private final HttpServer server;
+    private final AttackHeroUseCase attackHeroUseCase;
     private final CreateHeroUseCase createHeroUseCase;
     private final GetHeroUseCase getHeroUseCase;
 
@@ -46,8 +48,10 @@ public final class HeroHttpServer {
             LeaveLobbyUseCase leaveLobby,
             SelectHeroUseCase selectHero,
             StartGameUseCase startGame,
-            GetGameDetailsUseCase getGameDetails) throws IOException {
+            GetGameDetailsUseCase getGameDetails,
+            AttackHeroUseCase attackHeroUseCase) throws IOException {
         this.server = HttpServer.create(new InetSocketAddress(port), 0);
+        this.attackHeroUseCase = java.util.Objects.requireNonNull(attackHeroUseCase);
         this.createHeroUseCase = createHeroUseCase;
         this.getHeroUseCase = getHeroUseCase;
 
@@ -182,6 +186,16 @@ public final class HeroHttpServer {
                     createHero(exchange);
                     return;
                 }
+                if (path.matches("^/heroes/[^/]+/attacks$")) {
+                    if (!"POST".equals(method)) {
+                        exchange.getResponseHeaders().set("Allow", "POST");
+                        sendError(exchange, 405, "METHOD_NOT_ALLOWED");
+                        return;
+                    }
+                    attackHero(exchange, path.split("/")[2]);
+                    return;
+                }
+
                 if ("GET".equals(method) && path.startsWith("/heroes/")) {
                     getHero(exchange, path.substring("/heroes/".length()));
                     return;
@@ -192,12 +206,64 @@ public final class HeroHttpServer {
                 }
                 exchange.getResponseHeaders().set("Allow", "GET, POST");
                 sendError(exchange, 405, "Méthode non autorisée.");
+            } catch (AttackHeroUseCase.AttackException exception) {
+                sendError(exchange, exception.status(), exception.code());
             } catch (HeroNameAlreadyTakenException exception) {
                 sendError(exchange, 409, exception.getMessage());
             } catch (IllegalArgumentException exception) {
                 sendError(exchange, 400, exception.getMessage());
             }
         }
+    }
+
+    private void attackHero(HttpExchange exchange, String attackerId)
+            throws IOException {
+
+        if (exchange.getPrincipal() == null) {
+            sendError(exchange, 401, "AUTHENTICATION_REQUIRED");
+            return;
+        }
+
+        Map<String, Object> body;
+        try {
+            body = JsonObject.parse(new String(
+                    exchange.getRequestBody().readAllBytes(),
+                    StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException exception) {
+            sendError(exchange, 400, "INVALID_REQUEST");
+            return;
+        }
+
+        Object target = body.get("targetHeroId");
+        if (!(target instanceof String targetId) || targetId.isBlank()) {
+            sendError(exchange, 400, "INVALID_REQUEST");
+            return;
+        }
+
+        var result = attackHeroUseCase.execute(
+                attackerId,
+                targetId,
+                exchange.getPrincipal().getUsername());
+
+        String json = "{"
+                + "\"attackerId\":" + quote(result.attackerId()) + ","
+                + "\"targetId\":" + quote(result.targetId()) + ","
+                + "\"roll\":" + result.roll() + ","
+                + "\"attackTotal\":" + result.attackTotal() + ","
+                + "\"targetArmorClass\":" + result.targetArmorClass() + ","
+                + "\"outcome\":" + quote(result.outcome()) + ","
+                + "\"damage\":" + result.damage() + ","
+                + "\"targetHitPoints\":" + result.targetHitPoints() + ","
+                + "\"targetDefeated\":" + result.targetDefeated() + ","
+                + "\"experienceGained\":" + result.experienceGained() + ","
+                + "\"itemGained\":" + (
+                        result.itemGained() == null
+                                ? "null"
+                                : quote(result.itemGained())) + ","
+                + "\"gameState\":" + quote(result.gameState())
+                + "}";
+
+        sendJson(exchange, 200, json);
     }
 
     private void createHero(HttpExchange exchange) throws IOException {

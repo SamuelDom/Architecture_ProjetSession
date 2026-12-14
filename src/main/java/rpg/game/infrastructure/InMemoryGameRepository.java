@@ -20,4 +20,13 @@ public final class InMemoryGameRepository implements GameRepository {
     public Optional<Game> findById(String id) {
         return Optional.ofNullable(games.get(id));
     }
+
+    @Override
+    public Optional<Game> findActiveGameByHeroId(String heroId) {
+        return games.values().stream()
+                .filter(game -> !game.isFinished())
+                .filter(game -> game.party().stream()
+                        .anyMatch(hero -> hero.id().toString().equals(heroId)))
+                .findFirst();
+    }
 }
