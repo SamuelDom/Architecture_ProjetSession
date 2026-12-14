@@ -43,7 +43,19 @@ public final class StartGameUseCase {
             List<Hero> party = selectedHeroIds.stream()
                     .map(this::findHero)
                     .toList();
-            Game game = new Game(gameIdGenerator.get(), lobby.id(), party);
+            List<Game.Participant> participants = lobby.members().stream()
+                    .map(member -> new Game.Participant(
+                            member.playerId(),
+                            member.selectedHero().orElseThrow().id()))
+                    .toList();
+
+            Game game = new Game(
+                    gameIdGenerator.get(),
+                    lobby.id(),
+                    party,
+                    participants,
+                    Game.State.IN_PROGRESS,
+                    null);
             Lobby startedLobby = lobby.markStarted(requesterId);
             lobbies.save(startedLobby);
             games.save(game);

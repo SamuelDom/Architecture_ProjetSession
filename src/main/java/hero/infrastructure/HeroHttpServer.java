@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import rpg.game.application.GetGameDetailsUseCase;
 import rpg.hero.application.CreateHeroCommand;
 import rpg.hero.application.CreateHeroUseCase;
 import rpg.hero.application.GetHeroUseCase;
@@ -44,7 +45,8 @@ public final class HeroHttpServer {
             GetLobbyDetailsUseCase getLobbyDetails,
             LeaveLobbyUseCase leaveLobby,
             SelectHeroUseCase selectHero,
-            StartGameUseCase startGame) throws IOException {
+            StartGameUseCase startGame,
+            GetGameDetailsUseCase getGameDetails) throws IOException {
         this.server = HttpServer.create(new InetSocketAddress(port), 0);
         this.createHeroUseCase = createHeroUseCase;
         this.getHeroUseCase = getHeroUseCase;
@@ -72,6 +74,11 @@ public final class HeroHttpServer {
                         selectHero,
                         startGame));
         lobbies.setAuthenticator(authenticator);
+
+        var games = server.createContext(
+                "/games",
+                new GameHttpHandler(getGameDetails));
+        games.setAuthenticator(authenticator);
     }
 
     public void start() {

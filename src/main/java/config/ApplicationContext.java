@@ -2,6 +2,7 @@ package config;
 
 import hero.infrastructure.HeroHttpServer;
 import java.io.IOException;
+import rpg.game.application.GetGameDetailsUseCase;
 import rpg.game.domain.GameRepository;
 import rpg.game.infrastructure.InMemoryGameRepository;
 import rpg.hero.application.CreateHeroUseCase;
@@ -42,6 +43,8 @@ public class ApplicationContext {
 
     private final LobbyRepository lobbyRepository = new InMemoryLobbyRepository();
     private final GameRepository gameRepository = new InMemoryGameRepository();
+    private final GetGameDetailsUseCase getGameDetails =
+            new GetGameDetailsUseCase(gameRepository);
 
     private final CreateLobbyUseCase createLobby =
             new CreateLobbyUseCase(lobbyRepository, players);
@@ -100,6 +103,7 @@ public class ApplicationContext {
                 getLobbyDetails,
                 leaveLobby,
                 selectHero,
-                startGame);
+                startGame,
+                getGameDetails);
     }
 }
