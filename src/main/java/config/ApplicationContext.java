@@ -7,6 +7,7 @@ import rpg.game.application.GetGameDetailsUseCase;
 import rpg.game.domain.GameRepository;
 import rpg.game.infrastructure.InMemoryGameRepository;
 import rpg.hero.application.AttackHeroUseCase;
+import rpg.hero.application.ChangeHeroEquipmentUseCase;
 import rpg.hero.application.CreateHeroUseCase;
 import rpg.hero.application.GetHeroUseCase;
 import rpg.hero.application.HeroOutputMapper;
@@ -118,6 +119,7 @@ public class ApplicationContext {
                 port,
                 createHeroUseCase,
                 getHeroUseCase,
+                new ChangeHeroEquipmentUseCase(heroRepository, heroOutputMapper),
                 registerPlayer,
                 sessions,
                 getPlayerProfile,

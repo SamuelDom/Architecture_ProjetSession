@@ -20,12 +20,16 @@ public final class CreateHeroUseCase {
     }
 
     public HeroOutput execute(CreateHeroCommand command) {
+        return execute(command, null);
+    }
+
+    public HeroOutput execute(CreateHeroCommand command, String playerId) {
         Objects.requireNonNull(command, "La commande de création du héros est requise.");
         Characteristics characteristics = new Characteristics(
                 command.strength(), command.dexterity(), command.constitution(),
                 command.intelligence(), command.wisdom(), command.charisma());
         Hero hero = heroFactory.create(
-                new HeroName(command.name()), command.species(), command.heroClass(), characteristics);
+                new HeroName(command.name()), command.species(), command.heroClass(), characteristics, playerId);
         heroRepository.save(hero);
         return outputMapper.toOutput(hero);
     }

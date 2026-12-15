@@ -11,6 +11,7 @@ import rpg.progression.XpReceiver;
 
 public final class Hero implements Combatant, XpReceiver {
     private final HeroId id;
+    private final String playerId;
     private final HeroName name;
     private final Species species;
     private final HeroClass heroClass;
@@ -27,8 +28,9 @@ public final class Hero implements Combatant, XpReceiver {
     private boolean stunned;
 
     Hero(HeroId id, HeroName name, Species species, HeroClass heroClass,
-         Characteristics characteristics) {
+         Characteristics characteristics, String playerId) {
         this.id = Objects.requireNonNull(id);
+        this.playerId = playerId;
         this.name = Objects.requireNonNull(name);
         this.species = Objects.requireNonNull(species);
         this.heroClass = Objects.requireNonNull(heroClass);
@@ -41,6 +43,7 @@ public final class Hero implements Combatant, XpReceiver {
     }
 
     public HeroId id() { return id; }
+    public String playerId() { return playerId; }
     public HeroName name() { return name; }
     public Species species() { return species; }
     public HeroClass heroClass() { return heroClass; }
@@ -93,6 +96,11 @@ public final class Hero implements Combatant, XpReceiver {
     public int attackModifier() {
         Weapon weapon = equipment.getMainWeapon();
         return abilityModifier(weapon == null ? "FOR" : weapon.getAbility());
+    }
+
+    public int attackDamageDie() {
+        Weapon weapon = equipment.getMainWeapon();
+        return weapon == null ? 4 : weapon.getDamageDice();
     }
 
     private int effectiveDexterityModifier() {

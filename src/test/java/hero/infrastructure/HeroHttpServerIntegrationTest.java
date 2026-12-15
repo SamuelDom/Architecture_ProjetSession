@@ -116,6 +116,92 @@ class HeroHttpServerIntegrationTest {
         assertEquals(403, get("/players/" + otherId, token).statusCode());
     }
 
+    @Test
+    void catalogListsNineItemsAndReturnsTheSameDetailsById() throws Exception {
+        var catalog = get("/equipment", null);
+        assertEquals(200, catalog.statusCode());
+        assertEquals(9, Pattern.compile("\"id\":").matcher(catalog.body()).results().count());
+        for (String id : new String[]{"longsword", "axe", "mace", "dagger", "bow", "staff",
+                "leather-armor", "chain-mail", "healing-potion"}) {
+            var detail = get("/equipment/" + id, null);
+            assertEquals(200, detail.statusCode());
+            assertTrue(catalog.body().contains(detail.body()));
+        }
+        assertTrue(get("/equipment/healing-potion", null).body().contains("\"healing\":\"2d4 + 2\""));
+        assertTrue(get("/equipment/chain-mail", null).body()
+                .contains("\"baseArmorClass\":16,\"ability\":null"));
+        assertResponse(404, "EQUIPMENT_NOT_FOUND", get("/equipment/fists", null));
+    }
+
+    @Test
+    void ownerCanManageEquipmentWithinInventoryAndClassLimits() throws Exception {
+        String token = registerAndSignIn("Owner");
+        String other = registerAndSignIn("Visitor");
+        var created = postJson("/heroes", token,
+                "{\"name\":\"Scout\",\"species\":\"DWARF\",\"heroClass\":\"RANGER\","
+                        + "\"strength\":14,\"dexterity\":12,\"constitution\":16,"
+                        + "\"intelligence\":8,\"wisdom\":10,\"charisma\":13}");
+        assertEquals(201, created.statusCode());
+        String hero = "/heroes/" + extractJsonField(created.body(), "id");
+        String inventory = hero + "/inventory";
+        String dagger = "{\"equipmentId\":\"dagger\"}";
+        String armor = "{\"equipmentId\":\"leather-armor\"}";
+        String mail = "{\"equipmentId\":\"chain-mail\"}";
+
+        assertResponse(403, "FORBIDDEN", postJson(inventory, other, dagger));
+        assertResponse(403, "FORBIDDEN", get(hero, other));
+        assertResponse(400, "INVALID_REQUEST", postJson(inventory, token, "{}"));
+        assertResponse(404, "HERO_NOT_FOUND", postJson(
+                "/heroes/00000000-0000-0000-0000-000000000000/inventory", token, dagger));
+        assertResponse(404, "EQUIPMENT_NOT_FOUND",
+                postJson(inventory, token, "{\"equipmentId\":\"missing\"}"));
+        assertResponse(409, "ITEM_NOT_IN_INVENTORY", putJson(hero + "/weapon", token, dagger));
+        assertResponse(201, "\"weaponId\":null", postJson(inventory, token, dagger));
+        assertResponse(201, "\"inventory\":[\"dagger\",\"dagger\"]",
+                postJson(inventory, token, dagger));
+        assertResponse(201, "leather-armor", postJson(inventory, token, armor));
+        assertResponse(201, "chain-mail", postJson(inventory, token, mail));
+        assertResponse(422, "EQUIPMENT_NOT_ALLOWED", putJson(hero + "/armor", token, mail));
+        assertResponse(422, "EQUIPMENT_NOT_ALLOWED", putJson(hero + "/weapon", token, armor));
+        assertResponse(200, "\"weaponId\":\"dagger\"", putJson(hero + "/weapon", token, dagger));
+        assertResponse(200, "\"weaponId\":\"dagger\"", putJson(hero + "/weapon", token, dagger));
+        assertResponse(200, "\"armorClass\":12", putJson(hero + "/armor", token, armor));
+        assertResponse(403, "FORBIDDEN", delete(hero + "/armor", other));
+        assertResponse(200, "\"armorClass\":11", delete(hero + "/armor", token));
+        assertResponse(200, "\"armorId\":null", delete(hero + "/armor", token));
+        assertResponse(200, "\"weaponId\":null", delete(hero + "/weapon", token));
+        assertResponse(200, "\"inventory\":[\"dagger\",\"dagger\",\"leather-armor\",\"chain-mail\"]",
+                get(hero, token));
+
+        for (int copy = 0; copy < 6; copy++) {
+            assertEquals(201, postJson(inventory, token,
+                    "{\"equipmentId\":\"healing-potion\"}").statusCode());
+        }
+        assertResponse(409, "INVENTORY_FULL", postJson(inventory, token, dagger));
+    }
+
+    private String registerAndSignIn(String name) throws Exception {
+        String email = name.toLowerCase(java.util.Locale.ROOT) + "@example.com";
+        assertEquals(201, postJson("/players", null,
+                "{\"pseudonym\":\"" + name + "\",\"email\":\"" + email
+                        + "\",\"password\":\"secret123\"}").statusCode());
+        var session = postJson("/sessions", null,
+                "{\"email\":\"" + email + "\",\"password\":\"secret123\"}");
+        assertEquals(201, session.statusCode());
+        return extractJsonField(session.body(), "token");
+    }
+
+    private HttpResponse<String> delete(String path, String token) throws Exception {
+        var request = HttpRequest.newBuilder().uri(URI.create(baseUrl + path))
+                .header("Authorization", "Bearer " + token).DELETE().build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static void assertResponse(int status, String content, HttpResponse<String> response) {
+        assertEquals(status, response.statusCode(), response.body());
+        assertTrue(response.body().contains(content), response.body());
+    }
+
     private HttpResponse<String> get(String path, String token) throws Exception {
         var builder = HttpRequest.newBuilder().uri(URI.create(baseUrl + path)).GET();
         if (token != null) {
