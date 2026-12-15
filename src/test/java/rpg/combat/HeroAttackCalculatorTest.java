@@ -64,7 +64,7 @@ class HeroAttackCalculatorTest {
         assertEquals(HeroAttackCalculator.Outcome.HIT, result.outcome());
         assertEquals(15, result.roll());
         assertEquals(19, result.attackTotal());
-        assertEquals(11, result.targetArmorClass());
+        assertEquals(16, result.targetArmorClass());
         assertEquals(5, result.damage());
     }
 
@@ -120,6 +120,7 @@ class HeroAttackCalculatorTest {
         Hero attacker = createHero("Aria");
         Hero target = createHero("Thorin");
 
+        attacker.equipment().removeWeapon();
         assertNull(attacker.equipment().getMainWeapon());
 
         HeroAttackCalculator calculator =

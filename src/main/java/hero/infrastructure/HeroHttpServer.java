@@ -44,12 +44,14 @@ public final class HeroHttpServer {
     private final AttackHeroUseCase attackHeroUseCase;
     private final CreateHeroUseCase createHeroUseCase;
     private final GetHeroUseCase getHeroUseCase;
+    private final ListHeroesUseCase listHeroesUseCase;
     private final ChangeHeroEquipmentUseCase changeHeroEquipment;
 
     public HeroHttpServer(
             int port,
             CreateHeroUseCase createHeroUseCase,
             GetHeroUseCase getHeroUseCase,
+            ListHeroesUseCase listHeroesUseCase,
             ChangeHeroEquipmentUseCase changeHeroEquipment,
             RegisterPlayerUseCase registerPlayer,
             PlayerSessions sessions,
@@ -66,6 +68,7 @@ public final class HeroHttpServer {
         this.attackHeroUseCase = java.util.Objects.requireNonNull(attackHeroUseCase);
         this.createHeroUseCase = createHeroUseCase;
         this.getHeroUseCase = getHeroUseCase;
+        this.listHeroesUseCase = listHeroesUseCase;
         this.changeHeroEquipment = changeHeroEquipment;
 
         var authenticator = new PlayerAuthentication(sessions);
@@ -235,6 +238,7 @@ public final class HeroHttpServer {
                 if ("GET".equals(method) && "/heroes".equals(path)) {
                     listHeroes(exchange);
                     return;
+                }
                 String[] segments = path.split("/", -1);
                 if (segments.length == 4 && "heroes".equals(segments[1]) && !segments[2].isEmpty()) {
                     if (handleEquipmentChange(exchange, method, segments[2], segments[3])) {
@@ -349,8 +353,7 @@ public final class HeroHttpServer {
                 integerField(body, "constitution"),
                 integerField(body, "intelligence"),
                 integerField(body, "wisdom"),
-                integerField(body, "charisma"),
-                exchange.getPrincipal().getUsername());
+                integerField(body, "charisma"));
 
         HeroOutput hero = createHeroUseCase.execute(
                 command, exchange.getPrincipal().getUsername());
@@ -525,6 +528,12 @@ public final class HeroHttpServer {
                 + "\"armorId\":" + nullableQuote(hero.armorId()) + ","
                 + "\"inventory\":" + hero.inventory().stream().map(HeroHttpServer::quote)
                         .collect(Collectors.joining(",", "[", "]"))
+                + ",\"strength\":" + hero.strength()
+                + ",\"dexterity\":" + hero.dexterity()
+                + ",\"constitution\":" + hero.constitution()
+                + ",\"intelligence\":" + hero.intelligence()
+                + ",\"wisdom\":" + hero.wisdom()
+                + ",\"charisma\":" + hero.charisma()
                 + "}";
     }
 

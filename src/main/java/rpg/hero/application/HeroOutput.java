@@ -7,5 +7,7 @@ public record HeroOutput(
         int level, int experience,
         int currentHitPoints, int maxHitPoints,
         int currentMagicPoints, int maxMagicPoints,
-        int armorClass, String weaponId, String armorId, List<String> inventory) {
+        int armorClass, String weaponId, String armorId, List<String> inventory,
+        int strength, int dexterity, int constitution, int intelligence,
+        int wisdom, int charisma) {
 }

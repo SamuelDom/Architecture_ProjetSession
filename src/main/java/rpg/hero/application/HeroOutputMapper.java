@@ -15,7 +15,9 @@ public final class HeroOutputMapper {
                     hero.currentHitPoints(), hero.maxHitPoints(),
                     hero.currentMagicPoints(), hero.maxMagicPoints(), hero.currentArmor(),
                     EquipmentCatalog.idOf(equipment.getMainWeapon()),
-                    EquipmentCatalog.idOf(equipment.getMainArmor()), inventory);
+                    EquipmentCatalog.idOf(equipment.getMainArmor()), inventory,
+                    hero.strength(), hero.dexterity(), hero.constitution(),
+                    hero.intelligence(), hero.wisdom(), hero.charisma());
         }
     }
 }

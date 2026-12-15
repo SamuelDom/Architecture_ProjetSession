@@ -33,6 +33,10 @@ java -cp target/classes rpg.Main
 - `POST /players` : inscription d'un joueur (`pseudonym`, `email`, `password`)
 - `POST /sessions` : connexion et obtention d'un jeton Bearer
 - `POST /heroes` / `GET /heroes/{id}` : création et consultation de héros (authentifié)
+  - Création : `name`, `species` (`HUMAN`, `ELF`, `DWARF`, `ORC`), `heroClass` (`WARRIOR`, `RANGER`)
+    et les six caractéristiques (`strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma`)
+    sont requis. Les caractéristiques choisies vont de 3 à 18; le nom est unique sans tenir compte de la casse.
+    Le propriétaire est déduit du jeton Bearer. Le héros reçoit son équipement de départ selon sa classe.
 - `POST /lobbies` : créer un lobby (authentifié)
 - `GET /lobbies` / `GET /lobbies/{id}` : lister les lobbies disponibles et consulter leurs détails (authentifié)
 - `PUT /lobbies/{lobbyId}/players/{playerId}/hero` : sélectionner son héros dans un lobby (authentifié)
