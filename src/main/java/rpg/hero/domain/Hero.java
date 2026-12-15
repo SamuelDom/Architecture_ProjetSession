@@ -15,6 +15,7 @@ public final class Hero implements Combatant, XpReceiver {
     private final Species species;
     private final HeroClass heroClass;
     private final Characteristics characteristics;
+    private final String ownerId;
     private final Inventory inventory = new Inventory();
     private final Equipment equipment = new Equipment();
     private int level = 1;
@@ -28,11 +29,17 @@ public final class Hero implements Combatant, XpReceiver {
 
     Hero(HeroId id, HeroName name, Species species, HeroClass heroClass,
          Characteristics characteristics) {
+        this(id, name, species, heroClass, characteristics, null);
+    }
+
+    Hero(HeroId id, HeroName name, Species species, HeroClass heroClass,
+         Characteristics characteristics, String ownerId) {
         this.id = Objects.requireNonNull(id);
         this.name = Objects.requireNonNull(name);
         this.species = Objects.requireNonNull(species);
         this.heroClass = Objects.requireNonNull(heroClass);
         this.characteristics = Objects.requireNonNull(characteristics);
+        this.ownerId = ownerId;
         this.maxHitPoints = heroClass.calculateMaxHitPoints(
                 effectiveConstitutionModifier());
         this.currentHitPoints = maxHitPoints;
@@ -41,6 +48,7 @@ public final class Hero implements Combatant, XpReceiver {
     }
 
     public HeroId id() { return id; }
+    public String ownerId() { return ownerId; }
     public HeroName name() { return name; }
     public Species species() { return species; }
     public HeroClass heroClass() { return heroClass; }

@@ -116,6 +116,82 @@ class HeroHttpServerIntegrationTest {
         assertEquals(403, get("/players/" + otherId, token).statusCode());
     }
 
+    @Test
+    void listsOnlyCurrentPlayersHeroesFromOldestToNewest() throws Exception {
+        var firstRegistration = postJson(
+                "/players",
+                null,
+                "{\"pseudonym\":\"Aldric\",\"email\":\"aldric@example.com\",\"password\":\"secret123\"}");
+        assertEquals(201, firstRegistration.statusCode());
+        var firstLogin = postJson(
+                "/sessions",
+                null,
+                "{\"email\":\"aldric@example.com\",\"password\":\"secret123\"}");
+        String firstToken = extractJsonField(firstLogin.body(), "token");
+
+        HttpResponse<String> firstHero = postJson(
+                "/heroes",
+                firstToken,
+                "{\"name\":\"AldricHero\",\"species\":\"DWARF\",\"heroClass\":\"WARRIOR\","
+                        + "\"strength\":14,\"dexterity\":12,\"constitution\":16,"
+                        + "\"intelligence\":8,\"wisdom\":10,\"charisma\":13}");
+        assertEquals(201, firstHero.statusCode(), firstHero.body());
+        HttpResponse<String> firstMage = postJson(
+                "/heroes",
+                firstToken,
+                "{\"name\":\"AldricMage\",\"species\":\"ELF\",\"heroClass\":\"MAGE\","
+                        + "\"strength\":10,\"dexterity\":12,\"constitution\":12,"
+                        + "\"intelligence\":16,\"wisdom\":12,\"charisma\":10}");
+        assertEquals(201, firstMage.statusCode(), firstMage.body());
+
+        var otherRegistration = postJson(
+                "/players",
+                null,
+                "{\"pseudonym\":\"Branka\",\"email\":\"branka@example.com\",\"password\":\"secret456\"}");
+        assertEquals(201, otherRegistration.statusCode());
+        var otherLogin = postJson(
+                "/sessions",
+                null,
+                "{\"email\":\"branka@example.com\",\"password\":\"secret456\"}");
+        String otherToken = extractJsonField(otherLogin.body(), "token");
+        HttpResponse<String> otherHero = postJson(
+                "/heroes",
+                otherToken,
+                "{\"name\":\"BrankaHero\",\"species\":\"HUMAN\",\"heroClass\":\"RANGER\","
+                        + "\"strength\":10,\"dexterity\":16,\"constitution\":12,"
+                        + "\"intelligence\":12,\"wisdom\":10,\"charisma\":14}");
+        assertEquals(201, otherHero.statusCode(), otherHero.body());
+
+        HttpResponse<String> firstList = get("/heroes", firstToken);
+        assertEquals(200, firstList.statusCode());
+        assertTrue(firstList.body().contains("\"name\":\"AldricHero\""));
+        assertTrue(firstList.body().contains("\"name\":\"AldricMage\""));
+        assertTrue(!firstList.body().contains("BrankaHero"));
+        assertTrue(firstList.body().indexOf("AldricHero") < firstList.body().indexOf("AldricMage"));
+
+        HttpResponse<String> otherList = get("/heroes", otherToken);
+        assertEquals(200, otherList.statusCode());
+        assertTrue(otherList.body().contains("\"name\":\"BrankaHero\""));
+        assertTrue(!otherList.body().contains("AldricHero"));
+    }
+
+    @Test
+    void authenticatedPlayerWithoutHeroesGetsEmptyList() throws Exception {
+        postJson(
+                "/players",
+                null,
+                "{\"pseudonym\":\"Celeste\",\"email\":\"celeste@example.com\",\"password\":\"secret123\"}");
+        var login = postJson(
+                "/sessions",
+                null,
+                "{\"email\":\"celeste@example.com\",\"password\":\"secret123\"}");
+        String token = extractJsonField(login.body(), "token");
+
+        HttpResponse<String> response = get("/heroes", token);
+        assertEquals(200, response.statusCode());
+        assertEquals("[]", response.body());
+    }
+
     private HttpResponse<String> get(String path, String token) throws Exception {
         var builder = HttpRequest.newBuilder().uri(URI.create(baseUrl + path)).GET();
         if (token != null) {

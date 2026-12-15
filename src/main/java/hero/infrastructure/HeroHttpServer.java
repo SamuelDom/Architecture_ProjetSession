@@ -16,6 +16,7 @@ import rpg.hero.application.CreateHeroCommand;
 import rpg.hero.application.CreateHeroUseCase;
 import rpg.hero.application.GetHeroUseCase;
 import rpg.hero.application.HeroOutput;
+import rpg.hero.application.ListHeroesUseCase;
 import rpg.hero.domain.HeroClass;
 import rpg.hero.domain.Species;
 import rpg.hero.domain.exception.HeroNameAlreadyTakenException;
@@ -36,11 +37,13 @@ public final class HeroHttpServer {
     private final AttackHeroUseCase attackHeroUseCase;
     private final CreateHeroUseCase createHeroUseCase;
     private final GetHeroUseCase getHeroUseCase;
+    private final ListHeroesUseCase listHeroesUseCase;
 
     public HeroHttpServer(
             int port,
             CreateHeroUseCase createHeroUseCase,
             GetHeroUseCase getHeroUseCase,
+            ListHeroesUseCase listHeroesUseCase,
             RegisterPlayerUseCase registerPlayer,
             PlayerSessions sessions,
             GetPlayerProfileUseCase getPlayerProfile,
@@ -56,6 +59,7 @@ public final class HeroHttpServer {
         this.attackHeroUseCase = java.util.Objects.requireNonNull(attackHeroUseCase);
         this.createHeroUseCase = createHeroUseCase;
         this.getHeroUseCase = getHeroUseCase;
+        this.listHeroesUseCase = listHeroesUseCase;
 
         var authenticator = new PlayerAuthentication(sessions);
 
@@ -220,6 +224,10 @@ public final class HeroHttpServer {
             String method = exchange.getRequestMethod();
 
             try {
+                if ("GET".equals(method) && "/heroes".equals(path)) {
+                    listHeroes(exchange);
+                    return;
+                }
                 if ("POST".equals(method) && "/heroes".equals(path)) {
                     createHero(exchange);
                     return;
@@ -305,6 +313,10 @@ public final class HeroHttpServer {
     }
 
     private void createHero(HttpExchange exchange) throws IOException {
+        if (exchange.getPrincipal() == null) {
+            sendError(exchange, 401, "AUTHENTICATION_REQUIRED");
+            return;
+        }
         Map<String, Object> body = JsonObject.parse(
                 new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
         CreateHeroCommand command = new CreateHeroCommand(
@@ -316,11 +328,36 @@ public final class HeroHttpServer {
                 integerField(body, "constitution"),
                 integerField(body, "intelligence"),
                 integerField(body, "wisdom"),
-                integerField(body, "charisma"));
+                integerField(body, "charisma"),
+                exchange.getPrincipal().getUsername());
 
         HeroOutput hero = createHeroUseCase.execute(command);
         exchange.getResponseHeaders().set("Location", "/heroes/" + hero.id());
         sendJson(exchange, 201, serialize(hero));
+    }
+
+    private void listHeroes(HttpExchange exchange) throws IOException {
+        if (exchange.getPrincipal() == null) {
+            sendError(exchange, 401, "AUTHENTICATION_REQUIRED");
+            return;
+        }
+        var heroes = listHeroesUseCase.execute(exchange.getPrincipal().getUsername());
+        StringBuilder json = new StringBuilder("[");
+        for (int index = 0; index < heroes.size(); index++) {
+            if (index > 0) {
+                json.append(",");
+            }
+            HeroOutput hero = heroes.get(index);
+            json.append("{")
+                    .append("\"id\":").append(quote(hero.id())).append(",")
+                    .append("\"name\":").append(quote(hero.name())).append(",")
+                    .append("\"species\":").append(quote(hero.species())).append(",")
+                    .append("\"heroClass\":").append(quote(hero.heroClass())).append(",")
+                    .append("\"level\":").append(hero.level())
+                    .append("}");
+        }
+        json.append("]");
+        sendJson(exchange, 200, json.toString());
     }
 
     private void getHero(HttpExchange exchange, String id) throws IOException {

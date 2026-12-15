@@ -10,6 +10,7 @@ import rpg.hero.application.AttackHeroUseCase;
 import rpg.hero.application.CreateHeroUseCase;
 import rpg.hero.application.GetHeroUseCase;
 import rpg.hero.application.HeroOutputMapper;
+import rpg.hero.application.ListHeroesUseCase;
 import rpg.hero.domain.HeroFactory;
 import rpg.hero.domain.HeroRepository;
 import rpg.hero.infrastructure.InMemoryHeroRepository;
@@ -37,6 +38,8 @@ public class ApplicationContext {
             new CreateHeroUseCase(heroFactory, heroRepository, heroOutputMapper);
     private final GetHeroUseCase getHeroUseCase =
             new GetHeroUseCase(heroRepository, heroOutputMapper);
+    private final ListHeroesUseCase listHeroesUseCase =
+            new ListHeroesUseCase(heroRepository, heroOutputMapper);
 
     private final InMemoryPlayerRepository players = new InMemoryPlayerRepository();
     private final Argon2PasswordHasher passwords = new Argon2PasswordHasher();
@@ -75,6 +78,10 @@ public class ApplicationContext {
 
     public GetHeroUseCase getHeroUseCase() {
         return getHeroUseCase;
+    }
+
+    public ListHeroesUseCase listHeroesUseCase() {
+        return listHeroesUseCase;
     }
 
     public CreateLobbyUseCase createLobbyUseCase() {
@@ -118,6 +125,7 @@ public class ApplicationContext {
                 port,
                 createHeroUseCase,
                 getHeroUseCase,
+                listHeroesUseCase,
                 registerPlayer,
                 sessions,
                 getPlayerProfile,

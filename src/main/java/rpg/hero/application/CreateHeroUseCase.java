@@ -25,7 +25,8 @@ public final class CreateHeroUseCase {
                 command.strength(), command.dexterity(), command.constitution(),
                 command.intelligence(), command.wisdom(), command.charisma());
         Hero hero = heroFactory.create(
-                new HeroName(command.name()), command.species(), command.heroClass(), characteristics);
+                new HeroName(command.name()), command.species(), command.heroClass(),
+                characteristics, command.ownerId());
         heroRepository.save(hero);
         return outputMapper.toOutput(hero);
     }
