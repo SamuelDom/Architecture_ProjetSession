@@ -23,6 +23,9 @@ public final class PlayerSessions {
     }
 
     public Optional<Session> signIn(String email, String password) {
+        if (email == null || password == null || email.isBlank() || password.isBlank()) {
+            return Optional.empty();
+        }
         Optional<PlayerAccount> account = players.findByEmail(email);
         String hash = account.map(PlayerAccount::passwordHash).orElse(unknownAccountHash);
         if (!passwords.verify(password, hash) || account.isEmpty()) {

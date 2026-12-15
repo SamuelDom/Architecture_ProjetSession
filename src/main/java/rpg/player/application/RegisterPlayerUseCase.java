@@ -21,6 +21,9 @@ public final class RegisterPlayerUseCase {
     }
 
     public PlayerOutput execute(String pseudonym, String email, String password) {
+        if (pseudonym == null || email == null || password == null) {
+            throw new Rejected("INVALID_REQUEST");
+        }
         if (!PSEUDONYM.matcher(pseudonym).matches() || !EMAIL.matcher(email).matches()) {
             throw new Rejected("INVALID_REQUEST");
         }
