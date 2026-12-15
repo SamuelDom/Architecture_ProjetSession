@@ -17,11 +17,10 @@ public final class HeroFactory {
     }
 
     public Hero create(HeroName name, Species species, HeroClass heroClass,
-                       Characteristics characteristics, String ownerId) {
+                       Characteristics characteristics, String playerId) {
         if (heroRepository.existsByName(name)) {
             throw new HeroNameAlreadyTakenException(name.value());
         }
-        return new Hero(new HeroId(UUID.randomUUID()), name, species, heroClass,
-                characteristics, ownerId);
+        return new Hero(new HeroId(UUID.randomUUID()), name, species, heroClass, characteristics, playerId);
     }
 }
