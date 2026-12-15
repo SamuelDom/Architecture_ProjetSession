@@ -28,7 +28,7 @@ public final class InMemoryHeroRepository implements HeroRepository {
     @Override
     public List<Hero> findAllByOwner(String ownerId) {
         return heroes.values().stream()
-                .filter(hero -> ownerId.equals(hero.ownerId()))
+                .filter(hero -> ownerId.equals(hero.playerId()))
                 .toList();
     }
 }

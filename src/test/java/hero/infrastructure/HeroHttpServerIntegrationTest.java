@@ -8,21 +8,25 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import rpg.hero.domain.HeroId;
+import rpg.item.Potion;
 
 class HeroHttpServerIntegrationTest {
 
+    private ApplicationContext context;
     private HeroHttpServer server;
     private HttpClient client;
     private String baseUrl;
 
     @BeforeEach
     void setUp() throws Exception {
-        ApplicationContext context = new ApplicationContext();
+        context = new ApplicationContext();
         server = context.createHeroHttpServer(0);
         server.start();
         client = HttpClient.newHttpClient();
@@ -91,6 +95,68 @@ class HeroHttpServerIntegrationTest {
         HttpResponse<String> startAgainResponse = postJson("/lobbies/" + lobbyId + "/game", token, "");
         assertEquals(409, startAgainResponse.statusCode());
         assertTrue(startAgainResponse.body().contains("NOT_ENOUGH_PLAYERS"));
+    }
+
+    @Test
+    void heroDetailsIncludeEffectiveCharacteristicsEquipmentAndPersistedHitPoints() throws Exception {
+        String token = registerAndSignIn("HeroOwner");
+        var created = postJson("/heroes", token,
+                "{\"name\":\"Durin\",\"species\":\"DWARF\",\"heroClass\":\"WARRIOR\","
+                        + "\"strength\":14,\"dexterity\":12,\"constitution\":16,"
+                        + "\"intelligence\":8,\"wisdom\":10,\"charisma\":13}");
+        assertEquals(201, created.statusCode(), created.body());
+        String heroId = extractJsonField(created.body(), "id");
+        String path = "/heroes/" + heroId;
+
+        assertEquals(201, postJson(path + "/inventory", token,
+                "{\"equipmentId\":\"longsword\"}").statusCode());
+        assertEquals(201, postJson(path + "/inventory", token,
+                "{\"equipmentId\":\"chain-mail\"}").statusCode());
+        assertEquals(200, putJson(path + "/weapon", token,
+                "{\"equipmentId\":\"longsword\"}").statusCode());
+        assertEquals(200, putJson(path + "/armor", token,
+                "{\"equipmentId\":\"chain-mail\"}").statusCode());
+
+        var otherToken = registerAndSignIn("OtherOwner");
+        assertResponse(403, "FORBIDDEN", get(path, otherToken));
+        assertResponse(404, "HERO_NOT_FOUND",
+                get("/heroes/00000000-0000-0000-0000-000000000000", token));
+
+        var hero = context.heroRepository()
+                .findById(new HeroId(UUID.fromString(heroId)))
+                .orElseThrow();
+        hero.takeDamage(3);
+        hero.inventory().add(new Potion("Potion hors catalogue", 4, 2));
+
+        var firstConsultation = get(path, token);
+        assertEquals(200, firstConsultation.statusCode(), firstConsultation.body());
+        assertTrue(firstConsultation.body().contains("\"name\":\"Durin\""));
+        assertTrue(firstConsultation.body().contains("\"species\":\"DWARF\""));
+        assertTrue(firstConsultation.body().contains("\"heroClass\":\"WARRIOR\""));
+        assertTrue(firstConsultation.body().contains("\"level\":1"));
+        assertTrue(firstConsultation.body().contains("\"experience\":0"));
+        assertTrue(firstConsultation.body().contains("\"strength\":15"));
+        assertTrue(firstConsultation.body().contains("\"strengthModifier\":2"));
+        assertTrue(firstConsultation.body().contains("\"dexterity\":12"));
+        assertTrue(firstConsultation.body().contains("\"dexterityModifier\":1"));
+        assertTrue(firstConsultation.body().contains("\"constitution\":18"));
+        assertTrue(firstConsultation.body().contains("\"constitutionModifier\":4"));
+        assertTrue(firstConsultation.body().contains("\"intelligence\":8"));
+        assertTrue(firstConsultation.body().contains("\"intelligenceModifier\":-1"));
+        assertTrue(firstConsultation.body().contains("\"wisdom\":10"));
+        assertTrue(firstConsultation.body().contains("\"wisdomModifier\":0"));
+        assertTrue(firstConsultation.body().contains("\"charisma\":13"));
+        assertTrue(firstConsultation.body().contains("\"charismaModifier\":1"));
+        assertTrue(firstConsultation.body().contains("\"maxHitPoints\":16"));
+        assertTrue(firstConsultation.body().contains("\"currentHitPoints\":13"));
+        assertTrue(firstConsultation.body().contains("\"weaponId\":\"longsword\""));
+        assertTrue(firstConsultation.body().contains("\"armorId\":\"chain-mail\""));
+        assertTrue(firstConsultation.body().contains(
+                "\"inventory\":[\"longsword\",\"chain-mail\",\"Potion hors catalogue\"]"));
+
+        var secondConsultation = get(path, token);
+        assertEquals(200, secondConsultation.statusCode(), secondConsultation.body());
+        assertTrue(secondConsultation.body().contains("\"currentHitPoints\":13"));
     }
 
     @Test
@@ -190,6 +256,9 @@ class HeroHttpServerIntegrationTest {
         HttpResponse<String> response = get("/heroes", token);
         assertEquals(200, response.statusCode());
         assertEquals("[]", response.body());
+    }
+
+    @Test
     void catalogListsNineItemsAndReturnsTheSameDetailsById() throws Exception {
         var catalog = get("/equipment", null);
         assertEquals(200, catalog.statusCode());

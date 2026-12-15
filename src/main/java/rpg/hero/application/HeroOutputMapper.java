@@ -8,14 +8,23 @@ public final class HeroOutputMapper {
         synchronized (hero) {
             var equipment = hero.equipment();
             var inventory = hero.inventory().getItems().stream()
-                    .map(EquipmentCatalog::idOf).filter(java.util.Objects::nonNull).toList();
+                    .map(item -> {
+                        String id = EquipmentCatalog.idOf(item);
+                        return id == null ? item.getName() : id;
+                    }).toList();
             return new HeroOutput(
                     hero.id().toString(), hero.name().value(), hero.species().name(),
                     hero.heroClass().name(), hero.level(), hero.experience(),
                     hero.currentHitPoints(), hero.maxHitPoints(),
                     hero.currentMagicPoints(), hero.maxMagicPoints(), hero.currentArmor(),
                     EquipmentCatalog.idOf(equipment.getMainWeapon()),
-                    EquipmentCatalog.idOf(equipment.getMainArmor()), inventory);
+                    EquipmentCatalog.idOf(equipment.getMainArmor()), inventory,
+                    hero.strength(), hero.strengthModifier(),
+                    hero.dexterity(), hero.dexterityModifier(),
+                    hero.constitution(), hero.abilityModifier("CON"),
+                    hero.intelligence(), hero.abilityModifier("INT"),
+                    hero.wisdom(), hero.abilityModifier("WIS"),
+                    hero.charisma(), hero.abilityModifier("CHA"));
         }
     }
 }

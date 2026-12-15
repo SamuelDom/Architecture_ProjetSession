@@ -33,6 +33,7 @@ java -cp target/classes rpg.Main
 - `POST /players` : inscription d'un joueur (`pseudonym`, `email`, `password`)
 - `POST /sessions` : connexion et obtention d'un jeton Bearer
 - `POST /heroes` / `GET /heroes/{id}` : création et consultation de héros (authentifié)
+  - La fiche détaille les six caractéristiques effectives et leurs modificateurs, les PV, l'équipement et l'inventaire. La consultation d'un héros d'un autre joueur retourne `403 FORBIDDEN`; un identifiant inexistant retourne `404 HERO_NOT_FOUND`.
 - `POST /lobbies` : créer un lobby (authentifié)
 - `GET /lobbies` / `GET /lobbies/{id}` : lister les lobbies disponibles et consulter leurs détails (authentifié)
 - `PUT /lobbies/{lobbyId}/players/{playerId}/hero` : sélectionner son héros dans un lobby (authentifié)
