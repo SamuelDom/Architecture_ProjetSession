@@ -71,24 +71,32 @@ public final class Hero implements Combatant, XpReceiver {
     @Override public void setStunned(boolean stunned) { this.stunned = stunned; }
 
     public int strengthModifier() {
-        return characteristics.modifierOf(characteristics.strength() + species.strengthBonus());
+        return characteristics.modifierOf(strength());
     }
 
     public int dexterityModifier() {
-        return characteristics.modifierOf(characteristics.dexterity() + species.dexterityBonus());
+        return characteristics.modifierOf(dexterity());
     }
+
+    public int strength() { return effectiveValue(characteristics.strength(), species.strengthBonus()); }
+    public int dexterity() { return effectiveValue(characteristics.dexterity(), species.dexterityBonus()); }
+    public int constitution() {
+        return effectiveValue(characteristics.constitution(), species.constitutionBonus());
+    }
+    public int intelligence() {
+        return effectiveValue(characteristics.intelligence(), species.intelligenceBonus());
+    }
+    public int wisdom() { return effectiveValue(characteristics.wisdom(), species.wisdomBonus()); }
+    public int charisma() { return effectiveValue(characteristics.charisma(), species.charismaBonus()); }
 
     public int abilityModifier(String ability) {
         return switch (ability.toUpperCase()) {
             case "FOR", "STR" -> strengthModifier();
             case "DEX" -> dexterityModifier();
             case "CON" -> effectiveConstitutionModifier();
-            case "INT" -> characteristics.modifierOf(
-                    characteristics.intelligence() + species.intelligenceBonus());
-            case "SAG", "WIS" -> characteristics.modifierOf(
-                    characteristics.wisdom() + species.wisdomBonus());
-            case "CHA" -> characteristics.modifierOf(
-                    characteristics.charisma() + species.charismaBonus());
+            case "INT" -> characteristics.modifierOf(intelligence());
+            case "SAG", "WIS" -> characteristics.modifierOf(wisdom());
+            case "CHA" -> characteristics.modifierOf(charisma());
             default -> throw new IllegalArgumentException("Caractéristique d'attaque inconnue : " + ability);
         };
     }
@@ -108,8 +116,11 @@ public final class Hero implements Combatant, XpReceiver {
     }
 
     private int effectiveConstitutionModifier() {
-        return characteristics.modifierOf(
-                characteristics.constitution() + species.constitutionBonus());
+        return characteristics.modifierOf(constitution());
+    }
+
+    private static int effectiveValue(int chosenValue, int speciesBonus) {
+        return Math.max(2, Math.min(20, chosenValue + speciesBonus));
     }
 
     @Override
