@@ -44,6 +44,12 @@ public abstract class LobbyException extends RuntimeException {
         }
     }
 
+    public static final class HeroAlreadySelected extends LobbyException {
+        public HeroAlreadySelected(String heroId) {
+            super("Le héros \"" + heroId + "\" est déjà sélectionné.");
+        }
+    }
+
     public static final class GameAlreadyStarted extends LobbyException {
         public GameAlreadyStarted() {
             super("La partie est déjà lancée.");

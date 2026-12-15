@@ -40,6 +40,10 @@ public final class SelectHeroUseCase {
                 .orElseThrow(() ->
                         new IllegalArgumentException("Héros introuvable : " + heroId));
 
+        if (hero.playerId() != null && !Objects.equals(hero.playerId(), requesterId)) {
+            throw new LobbyException.Forbidden();
+        }
+
         Lobby.SelectedHero selectedHero = new Lobby.SelectedHero(
                 hero.id().toString(),
                 hero.name().value());

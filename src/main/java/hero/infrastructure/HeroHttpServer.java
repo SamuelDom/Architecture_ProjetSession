@@ -353,8 +353,7 @@ public final class HeroHttpServer {
                 integerField(body, "constitution"),
                 integerField(body, "intelligence"),
                 integerField(body, "wisdom"),
-                integerField(body, "charisma"),
-                exchange.getPrincipal().getUsername());
+                integerField(body, "charisma"));
 
         HeroOutput hero = createHeroUseCase.execute(
                 command, exchange.getPrincipal().getUsername());

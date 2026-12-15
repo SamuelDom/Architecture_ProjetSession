@@ -70,12 +70,16 @@ public final class Hero implements Combatant, XpReceiver {
     @Override public boolean isStunned() { return stunned; }
     @Override public void setStunned(boolean stunned) { this.stunned = stunned; }
 
-    public int strength() { return characteristics.strength() + species.strengthBonus(); }
-    public int dexterity() { return characteristics.dexterity() + species.dexterityBonus(); }
-    public int constitution() { return characteristics.constitution() + species.constitutionBonus(); }
-    public int intelligence() { return characteristics.intelligence() + species.intelligenceBonus(); }
-    public int wisdom() { return characteristics.wisdom() + species.wisdomBonus(); }
-    public int charisma() { return characteristics.charisma() + species.charismaBonus(); }
+    public int strength() { return effectiveValue(characteristics.strength(), species.strengthBonus()); }
+    public int dexterity() { return effectiveValue(characteristics.dexterity(), species.dexterityBonus()); }
+    public int constitution() {
+        return effectiveValue(characteristics.constitution(), species.constitutionBonus());
+    }
+    public int intelligence() {
+        return effectiveValue(characteristics.intelligence(), species.intelligenceBonus());
+    }
+    public int wisdom() { return effectiveValue(characteristics.wisdom(), species.wisdomBonus()); }
+    public int charisma() { return effectiveValue(characteristics.charisma(), species.charismaBonus()); }
 
     public int strengthModifier() {
         return characteristics.modifierOf(strength());
@@ -113,6 +117,10 @@ public final class Hero implements Combatant, XpReceiver {
 
     private int effectiveConstitutionModifier() {
         return characteristics.modifierOf(constitution());
+    }
+
+    private static int effectiveValue(int chosenValue, int speciesBonus) {
+        return Math.max(2, Math.min(20, chosenValue + speciesBonus));
     }
 
     @Override

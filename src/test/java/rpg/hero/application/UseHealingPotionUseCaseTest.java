@@ -61,6 +61,7 @@ class UseHealingPotionUseCaseTest {
     @Test
     void usingPotionConsumesExactlyOnePotion() {
         Hero hero = createHero();
+        int initialInventorySize = hero.inventory().size();
 
         Potion first = new Potion("Potion de soin", 4, 2);
         Potion second = new Potion("Potion de soin", 4, 2);
@@ -70,7 +71,7 @@ class UseHealingPotionUseCaseTest {
 
         new UseHealingPotionUseCase(new Dice()).execute(hero, first);
 
-        assertEquals(1, hero.inventory().size());
+        assertEquals(initialInventorySize + 1, hero.inventory().size());
         assertFalse(hero.inventory().contains(first));
         assertTrue(hero.inventory().contains(second));
     }
@@ -88,6 +89,6 @@ class UseHealingPotionUseCaseTest {
                         .execute(hero, potion));
 
         assertEquals(before, hero.currentHitPoints());
-        assertEquals(0, hero.inventory().size());
+        assertEquals(2, hero.inventory().size());
     }
 }

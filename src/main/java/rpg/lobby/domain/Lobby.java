@@ -123,6 +123,14 @@ public final class Lobby {
             throw new LobbyException.PlayerNotInLobby(playerId);
         }
 
+        if (members.stream()
+                .filter(member -> !member.playerId().equals(playerId))
+                .map(Member::selectedHero)
+                .flatMap(Optional::stream)
+                .anyMatch(selectedHero -> selectedHero.id().equals(hero.id()))) {
+            throw new LobbyException.HeroAlreadySelected(hero.id());
+        }
+
         List<Member> updatedMembers = members.stream()
                 .map(member -> member.playerId().equals(playerId)
                         ? new Member(
@@ -175,6 +183,12 @@ public final class Lobby {
 
         if (members.size() > MAX_PLAYERS
                 || members.stream().anyMatch(member -> member.selectedHero().isEmpty())) {
+            throw new LobbyException.PlayersNotReady();
+        }
+        if (members.stream()
+                .map(member -> member.selectedHero().orElseThrow().id())
+                .distinct()
+                .count() != members.size()) {
             throw new LobbyException.PlayersNotReady();
         }
         return members.stream()

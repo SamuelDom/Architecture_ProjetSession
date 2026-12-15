@@ -108,10 +108,6 @@ class HeroHttpServerIntegrationTest {
         String heroId = extractJsonField(created.body(), "id");
         String path = "/heroes/" + heroId;
 
-        assertEquals(201, postJson(path + "/inventory", token,
-                "{\"equipmentId\":\"longsword\"}").statusCode());
-        assertEquals(201, postJson(path + "/inventory", token,
-                "{\"equipmentId\":\"chain-mail\"}").statusCode());
         assertEquals(200, putJson(path + "/weapon", token,
                 "{\"equipmentId\":\"longsword\"}").statusCode());
         assertEquals(200, putJson(path + "/armor", token,
@@ -202,13 +198,13 @@ class HeroHttpServerIntegrationTest {
                         + "\"strength\":14,\"dexterity\":12,\"constitution\":16,"
                         + "\"intelligence\":8,\"wisdom\":10,\"charisma\":13}");
         assertEquals(201, firstHero.statusCode(), firstHero.body());
-        HttpResponse<String> firstMage = postJson(
+        HttpResponse<String> firstRanger = postJson(
                 "/heroes",
                 firstToken,
-                "{\"name\":\"AldricMage\",\"species\":\"ELF\",\"heroClass\":\"MAGE\","
+                "{\"name\":\"AldricRanger\",\"species\":\"ELF\",\"heroClass\":\"RANGER\","
                         + "\"strength\":10,\"dexterity\":12,\"constitution\":12,"
                         + "\"intelligence\":16,\"wisdom\":12,\"charisma\":10}");
-        assertEquals(201, firstMage.statusCode(), firstMage.body());
+        assertEquals(201, firstRanger.statusCode(), firstRanger.body());
 
         var otherRegistration = postJson(
                 "/players",
@@ -231,9 +227,9 @@ class HeroHttpServerIntegrationTest {
         HttpResponse<String> firstList = get("/heroes", firstToken);
         assertEquals(200, firstList.statusCode());
         assertTrue(firstList.body().contains("\"name\":\"AldricHero\""));
-        assertTrue(firstList.body().contains("\"name\":\"AldricMage\""));
+        assertTrue(firstList.body().contains("\"name\":\"AldricRanger\""));
         assertTrue(!firstList.body().contains("BrankaHero"));
-        assertTrue(firstList.body().indexOf("AldricHero") < firstList.body().indexOf("AldricMage"));
+        assertTrue(firstList.body().indexOf("AldricHero") < firstList.body().indexOf("AldricRanger"));
 
         HttpResponse<String> otherList = get("/heroes", otherToken);
         assertEquals(200, otherList.statusCode());
@@ -256,6 +252,86 @@ class HeroHttpServerIntegrationTest {
         HttpResponse<String> response = get("/heroes", token);
         assertEquals(200, response.statusCode());
         assertEquals("[]", response.body());
+    }
+
+    @Test
+    void createsHeroesWithSpeciesBonusesAndClassStartingEquipment() throws Exception {
+        String token = registerAndSignIn("Creator");
+        var warrior = postJson("/heroes", token,
+                "{\"name\":\"Éowyn\",\"species\":\"DWARF\",\"heroClass\":\"WARRIOR\","
+                        + "\"strength\":18,\"dexterity\":12,\"constitution\":14,"
+                        + "\"intelligence\":8,\"wisdom\":10,\"charisma\":13}");
+        assertEquals(201, warrior.statusCode(), warrior.body());
+        String warriorId = extractJsonField(warrior.body(), "id");
+        assertEquals("/heroes/" + warriorId, warrior.headers().firstValue("Location").orElse(""));
+        assertTrue(warrior.body().contains("\"level\":1"));
+        assertTrue(warrior.body().contains("\"experience\":0"));
+        assertTrue(warrior.body().contains("\"strength\":19"));
+        assertTrue(warrior.body().contains("\"constitution\":16"));
+        assertTrue(warrior.body().contains("\"maxHitPoints\":15"));
+        assertTrue(warrior.body().contains("\"currentHitPoints\":15"));
+        assertTrue(warrior.body().contains("\"weaponId\":\"longsword\""));
+        assertTrue(warrior.body().contains("\"armorId\":\"chain-mail\""));
+        assertTrue(warrior.body().contains("\"inventory\":[\"longsword\",\"chain-mail\"]"));
+
+        var ranger = postJson("/heroes", token,
+                "{\"name\":\"Gor\",\"species\":\"ORC\",\"heroClass\":\"RANGER\","
+                        + "\"strength\":18,\"dexterity\":16,\"constitution\":14,"
+                        + "\"intelligence\":3,\"wisdom\":10,\"charisma\":10}");
+        assertEquals(201, ranger.statusCode(), ranger.body());
+        assertTrue(ranger.body().contains("\"strength\":20"));
+        assertTrue(ranger.body().contains("\"intelligence\":2"));
+        assertTrue(ranger.body().contains("\"weaponId\":\"bow\""));
+        assertTrue(ranger.body().contains("\"armorId\":\"leather-armor\""));
+        assertTrue(ranger.body().contains("\"inventory\":[\"bow\",\"leather-armor\"]"));
+    }
+
+    @Test
+    void rejectsInvalidHeroCreationWithoutSavingAndChecksNamesCaseInsensitively() throws Exception {
+        String token = registerAndSignIn("First");
+        var missingField = postJson("/heroes", token, "{\"name\":\"Thorin\"}");
+        assertEquals(400, missingField.statusCode());
+        assertTrue(missingField.body().contains("species"));
+        assertEquals("[]", get("/heroes", token).body());
+
+        var invalidName = postJson("/heroes", token,
+                "{\"name\":\"Mage123\",\"species\":\"DWARF\",\"heroClass\":\"WARRIOR\","
+                        + "\"strength\":14,\"dexterity\":12,\"constitution\":14,"
+                        + "\"intelligence\":8,\"wisdom\":10,\"charisma\":10}");
+        assertEquals(400, invalidName.statusCode());
+        assertTrue(invalidName.body().contains("lettres et des espaces"));
+        assertEquals("[]", get("/heroes", token).body());
+
+        var invalidCharacteristics = postJson("/heroes", token,
+                "{\"name\":\"Thorin\",\"species\":\"DWARF\",\"heroClass\":\"WARRIOR\","
+                        + "\"strength\":18,\"dexterity\":12,\"constitution\":14,"
+                        + "\"intelligence\":8,\"wisdom\":10,\"charisma\":19}");
+        assertEquals(400, invalidCharacteristics.statusCode());
+        assertTrue(invalidCharacteristics.body().contains("Charisme"));
+        assertEquals("[]", get("/heroes", token).body());
+
+        var invalidClass = postJson("/heroes", token,
+                "{\"name\":\"Thorin\",\"species\":\"DWARF\",\"heroClass\":\"MAGE\","
+                        + "\"strength\":14,\"dexterity\":12,\"constitution\":14,"
+                        + "\"intelligence\":8,\"wisdom\":10,\"charisma\":10}");
+        assertEquals(400, invalidClass.statusCode());
+        assertTrue(invalidClass.body().contains("WARRIOR ou RANGER"));
+        assertEquals("[]", get("/heroes", token).body());
+
+        var validHero = postJson("/heroes", token,
+                "{\"name\":\"Thorin\",\"species\":\"DWARF\",\"heroClass\":\"WARRIOR\","
+                        + "\"strength\":14,\"dexterity\":12,\"constitution\":14,"
+                        + "\"intelligence\":8,\"wisdom\":10,\"charisma\":10}");
+        assertEquals(201, validHero.statusCode());
+
+        String otherPlayer = registerAndSignIn("Second");
+        var duplicate = postJson("/heroes", otherPlayer,
+                "{\"name\":\"thorin\",\"species\":\"HUMAN\",\"heroClass\":\"RANGER\","
+                        + "\"strength\":14,\"dexterity\":12,\"constitution\":14,"
+                        + "\"intelligence\":8,\"wisdom\":10,\"charisma\":10}");
+        assertEquals(409, duplicate.statusCode());
+        assertTrue(duplicate.body().contains("déjà utilisé"));
+        assertEquals("[]", get("/heroes", otherPlayer).body());
     }
 
     @Test
@@ -289,6 +365,7 @@ class HeroHttpServerIntegrationTest {
         String dagger = "{\"equipmentId\":\"dagger\"}";
         String armor = "{\"equipmentId\":\"leather-armor\"}";
         String mail = "{\"equipmentId\":\"chain-mail\"}";
+        String longsword = "{\"equipmentId\":\"longsword\"}";
 
         assertResponse(403, "FORBIDDEN", postJson(inventory, other, dagger));
         assertResponse(403, "FORBIDDEN", get(hero, other));
@@ -297,9 +374,9 @@ class HeroHttpServerIntegrationTest {
                 "/heroes/00000000-0000-0000-0000-000000000000/inventory", token, dagger));
         assertResponse(404, "EQUIPMENT_NOT_FOUND",
                 postJson(inventory, token, "{\"equipmentId\":\"missing\"}"));
-        assertResponse(409, "ITEM_NOT_IN_INVENTORY", putJson(hero + "/weapon", token, dagger));
-        assertResponse(201, "\"weaponId\":null", postJson(inventory, token, dagger));
-        assertResponse(201, "\"inventory\":[\"dagger\",\"dagger\"]",
+        assertResponse(409, "ITEM_NOT_IN_INVENTORY", putJson(hero + "/weapon", token, longsword));
+        assertResponse(201, "\"weaponId\":\"bow\"", postJson(inventory, token, dagger));
+        assertResponse(201, "\"inventory\":[\"bow\",\"leather-armor\",\"dagger\",\"dagger\"]",
                 postJson(inventory, token, dagger));
         assertResponse(201, "leather-armor", postJson(inventory, token, armor));
         assertResponse(201, "chain-mail", postJson(inventory, token, mail));
@@ -312,10 +389,11 @@ class HeroHttpServerIntegrationTest {
         assertResponse(200, "\"armorClass\":11", delete(hero + "/armor", token));
         assertResponse(200, "\"armorId\":null", delete(hero + "/armor", token));
         assertResponse(200, "\"weaponId\":null", delete(hero + "/weapon", token));
-        assertResponse(200, "\"inventory\":[\"dagger\",\"dagger\",\"leather-armor\",\"chain-mail\"]",
+        assertResponse(200,
+                "\"inventory\":[\"bow\",\"leather-armor\",\"dagger\",\"dagger\",\"leather-armor\",\"chain-mail\"]",
                 get(hero, token));
 
-        for (int copy = 0; copy < 6; copy++) {
+        for (int copy = 0; copy < 4; copy++) {
             assertEquals(201, postJson(inventory, token,
                     "{\"equipmentId\":\"healing-potion\"}").statusCode());
         }

@@ -209,6 +209,8 @@ public final class LobbyHttpHandler implements HttpHandler {
             sendError(exchange, 404, "PLAYER_NOT_IN_LOBBY");
         } catch (LobbyException.GameAlreadyStarted exception) {
             sendError(exchange, 409, "GAME_ALREADY_STARTED");
+        } catch (LobbyException.HeroAlreadySelected exception) {
+            sendError(exchange, 409, "HERO_ALREADY_SELECTED");
         } catch (IllegalArgumentException exception) {
             sendError(exchange, 404, "LOBBY_OR_HERO_NOT_FOUND_OR_INVALID");
         }
