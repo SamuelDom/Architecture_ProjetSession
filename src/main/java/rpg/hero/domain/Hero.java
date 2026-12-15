@@ -11,6 +11,7 @@ import rpg.progression.XpReceiver;
 
 public final class Hero implements Combatant, XpReceiver {
     private final HeroId id;
+    private final String playerId;
     private final HeroName name;
     private final Species species;
     private final HeroClass heroClass;
@@ -27,8 +28,9 @@ public final class Hero implements Combatant, XpReceiver {
     private boolean stunned;
 
     Hero(HeroId id, HeroName name, Species species, HeroClass heroClass,
-         Characteristics characteristics) {
+         Characteristics characteristics, String playerId) {
         this.id = Objects.requireNonNull(id);
+        this.playerId = playerId;
         this.name = Objects.requireNonNull(name);
         this.species = Objects.requireNonNull(species);
         this.heroClass = Objects.requireNonNull(heroClass);
@@ -41,6 +43,7 @@ public final class Hero implements Combatant, XpReceiver {
     }
 
     public HeroId id() { return id; }
+    public String playerId() { return playerId; }
     public HeroName name() { return name; }
     public Species species() { return species; }
     public HeroClass heroClass() { return heroClass; }
@@ -67,12 +70,19 @@ public final class Hero implements Combatant, XpReceiver {
     @Override public boolean isStunned() { return stunned; }
     @Override public void setStunned(boolean stunned) { this.stunned = stunned; }
 
+    public int strength() { return characteristics.strength() + species.strengthBonus(); }
+    public int dexterity() { return characteristics.dexterity() + species.dexterityBonus(); }
+    public int constitution() { return characteristics.constitution() + species.constitutionBonus(); }
+    public int intelligence() { return characteristics.intelligence() + species.intelligenceBonus(); }
+    public int wisdom() { return characteristics.wisdom() + species.wisdomBonus(); }
+    public int charisma() { return characteristics.charisma() + species.charismaBonus(); }
+
     public int strengthModifier() {
-        return characteristics.modifierOf(characteristics.strength() + species.strengthBonus());
+        return characteristics.modifierOf(strength());
     }
 
     public int dexterityModifier() {
-        return characteristics.modifierOf(characteristics.dexterity() + species.dexterityBonus());
+        return characteristics.modifierOf(dexterity());
     }
 
     public int abilityModifier(String ability) {
@@ -80,12 +90,9 @@ public final class Hero implements Combatant, XpReceiver {
             case "FOR", "STR" -> strengthModifier();
             case "DEX" -> dexterityModifier();
             case "CON" -> effectiveConstitutionModifier();
-            case "INT" -> characteristics.modifierOf(
-                    characteristics.intelligence() + species.intelligenceBonus());
-            case "SAG", "WIS" -> characteristics.modifierOf(
-                    characteristics.wisdom() + species.wisdomBonus());
-            case "CHA" -> characteristics.modifierOf(
-                    characteristics.charisma() + species.charismaBonus());
+            case "INT" -> characteristics.modifierOf(intelligence());
+            case "SAG", "WIS" -> characteristics.modifierOf(wisdom());
+            case "CHA" -> characteristics.modifierOf(charisma());
             default -> throw new IllegalArgumentException("Caractéristique d'attaque inconnue : " + ability);
         };
     }
@@ -95,13 +102,17 @@ public final class Hero implements Combatant, XpReceiver {
         return abilityModifier(weapon == null ? "FOR" : weapon.getAbility());
     }
 
+    public int attackDamageDie() {
+        Weapon weapon = equipment.getMainWeapon();
+        return weapon == null ? 4 : weapon.getDamageDice();
+    }
+
     private int effectiveDexterityModifier() {
         return dexterityModifier();
     }
 
     private int effectiveConstitutionModifier() {
-        return characteristics.modifierOf(
-                characteristics.constitution() + species.constitutionBonus());
+        return characteristics.modifierOf(constitution());
     }
 
     @Override

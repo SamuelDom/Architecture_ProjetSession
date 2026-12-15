@@ -33,4 +33,7 @@ public final class Equipment {
 
     public Weapon getMainWeapon() { return mainWeapon; }
     public Armor getMainArmor() { return mainArmor; }
+
+    public void removeWeapon() { mainWeapon = null; }
+    public void removeArmor() { mainArmor = null; }
 }

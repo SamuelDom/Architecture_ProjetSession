@@ -5,7 +5,6 @@ import java.util.Objects;
 import java.util.Scanner;
 import rpg.creature.Creature;
 import rpg.hero.domain.Hero;
-import rpg.item.Weapon;
 
 public final class Attack {
     private final Dice dice;
@@ -50,14 +49,13 @@ public final class Attack {
         Objects.requireNonNull(target);
         if (!target.isAlive()) throw new IllegalStateException("Une créature vaincue ne peut pas être attaquée.");
         int roll = dice.rollDiceTwenty();
-        Weapon weapon = hero.equipment().getMainWeapon();
         int attackRoll = roll + hero.attackModifier();
         if (roll == 1 || (roll != 20 && attackRoll < target.currentArmor())) {
             System.out.printf("%s rate son attaque contre %s.%n", hero.name(), target.getNom());
             return;
         }
 
-        int damageDice = weapon == null ? 8 : weapon.getDamageDice();
+        int damageDice = hero.attackDamageDie();
         int damage = dice.rollDice(damageDice) + hero.attackModifier();
         if (roll == 20) {
             damage += dice.rollDice(damageDice);
